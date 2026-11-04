@@ -62,6 +62,24 @@ relationship Rel {
 }
 ```
 
+**Aggregations**
+
+An aggregation groups one or more relationships, together with the entities that take part in them, into a unit that can itself take part in other relationships. In the diagram, it is drawn as a box around its relationships and entities.
+
+```java
+relationship Enrolled_In {
+   Student[0..N] -> Programme[0..N]
+}
+aggregation Enrollment {
+   Enrolled_In
+}
+relationship Contains {
+   Enrollment[0..N] -> Course[1..N]
+}
+```
+
+An entity or relationship can belong to only one aggregation, and aggregations cannot be nested. Aggregations are not shown in UML notation and are only supported by the SQL export: each relationship of an aggregation gets its own table (`Enrollment_Enrolled_In`), and relationships that connect the aggregation reference it with a composite foreign key. An aggregation with several relationships additionally gets a table named after the aggregation.
+
 **Open the Diagram**
 
 The corresponding *ER Diagram* can be opened by using the button in the editor toolbar, the context menu when right-clicking the file, or by pressing <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>O</kbd>.

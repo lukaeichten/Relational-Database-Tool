@@ -18,6 +18,8 @@ public class ErDocumentSymbolKindProvider extends DocumentSymbolKindProvider {
 					return SymbolKind.Method;
 				case EntityRelationshipPackage.RELATIONSHIP: 
 					return SymbolKind.Interface;
+				case EntityRelationshipPackage.AGGREGATION: 
+					return SymbolKind.Package;
 				case EntityRelationshipPackage.ATTRIBUTE: 
 					return SymbolKind.Number;
 				default: 

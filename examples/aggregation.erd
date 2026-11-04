@@ -1,0 +1,32 @@
+erdiagram Inscriptions
+
+notation=default
+
+// Students enroll in programmes. An enrollment (the aggregation of
+// Etudiant, Inscrit_A and Programme) contains one or more courses.
+
+entity Etudiant {
+    id: int key
+    nom: varchar(50)
+}
+entity Programme {
+    code: varchar(10) key
+    titre: varchar(100)
+}
+entity Cours {
+    sigle: varchar(10) key
+    titre: varchar(100)
+}
+
+relationship Inscrit_A {
+    Etudiant[0..N | "etudiant"] -> Programme[0..N | "inscription"]
+}
+
+aggregation Inscription {
+    Inscrit_A
+}
+
+// each enrollment contains 1..N courses, each course is in 0..N enrollments
+relationship Contient {
+    Inscription[0..N | "inscription"] -> Cours[1..N | "cours"]
+}

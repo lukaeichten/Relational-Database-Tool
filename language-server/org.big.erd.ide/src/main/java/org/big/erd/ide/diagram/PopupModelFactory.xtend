@@ -13,6 +13,7 @@ import org.eclipse.sprotty.xtext.ILanguageAwareDiagramServer
 import org.eclipse.sprotty.xtext.tracing.ITraceProvider
 import org.big.erd.entityRelationship.Entity
 import org.big.erd.entityRelationship.Relationship
+import org.big.erd.entityRelationship.Aggregation
 import java.util.ArrayList
 import org.big.erd.entityRelationship.DataType
 
@@ -71,6 +72,7 @@ class PopupModelFactory implements IPopupModelFactory {
 	protected def createPopup(EObject semanticElement, SModelElement element, RequestPopupModelAction request) {
 		val popupId = element.id + '-popup'
 		val issueMarker = element.children?.filter(SIssueMarker)?.head
+		val isAggregation = semanticElement instanceof Aggregation
 		var htmlRoot = new HtmlRoot [
 			id = popupId
 			children = #[
@@ -83,6 +85,13 @@ class PopupModelFactory implements IPopupModelFactory {
 							«getIssueRow(issueMarker)»
 						«ENDIF»
 						«getHeader(semanticElement)»
+						«IF semanticElement instanceof Aggregation»
+							«FOR relationship: semanticElement.relationships»
+								<div class="popup-header">
+									<div class="popup-attribute-info">«relationship.name»</div>
+								</div>
+							«ENDFOR»
+						«ENDIF»
 						«IF semanticElement instanceof Relationship»
 							«IF !semanticElement.attributes.empty»
 								«FOR attribute: semanticElement.attributes»
@@ -134,6 +143,10 @@ class PopupModelFactory implements IPopupModelFactory {
 			]
 			canvasBounds = request.bounds
 		]
+		if (isAggregation) {
+			// aggregations have no attributes and no editable label
+			htmlRoot.children = htmlRoot.children.filter[!(it instanceof PopupButton) || (it as PopupButton).kind == 'delete'].toList
+		}
 
 		return htmlRoot
 	}
@@ -149,6 +162,11 @@ class PopupModelFactory implements IPopupModelFactory {
 				«IF semanticElement instanceof Relationship»
 					<div class="popup-element-info">
 						<vscode-tag class="popup-tag">Relationship</vscode-tag>«semanticElement.name»
+					</div>
+				«ENDIF»
+				«IF semanticElement instanceof Aggregation»
+					<div class="popup-element-info">
+						<vscode-tag class="popup-tag">Aggregation</vscode-tag>«semanticElement.name»
 					</div>
 				«ENDIF»
 			</div>

@@ -29,6 +29,10 @@ import org.eclipse.sprotty.SCompartment
 import org.big.erd.entityRelationship.CardinalityType
 import org.big.erd.entityRelationship.NotationType
 import org.big.erd.entityRelationship.RelationshipType
+import org.big.erd.entityRelationship.Aggregation
+import org.big.erd.util.AggregationUtils
+import java.util.Map
+import java.util.HashMap
 
 import static org.big.erd.entityRelationship.EntityRelationshipPackage.Literals.*
 
@@ -43,6 +47,11 @@ class ERDiagramGenerator implements IDiagramGenerator {
 	IDiagramState state
 	Model model
 	List<Entity> extendedEntities
+	/** aggregation of each nested entity and relationship (empty if aggregations are not shown) */
+	Map<Object, Aggregation> membership
+	Map<Aggregation, AggregationNode> aggregationNodes
+	/** semantic end points of each relationship edge, used to place the edge in the right container */
+	Map<SEdge, List<EObject>> edgeEnds
 
 	override generate(Context context) {
 		this.state = context.state
@@ -63,22 +72,78 @@ class ERDiagramGenerator implements IDiagramGenerator {
 			notation = notationType.toString
 			children = new ArrayList<SModelElement>
 		]
+		// Create aggregation nodes (not shown in UML notation)
+		aggregationNodes = new HashMap<Aggregation, AggregationNode>
+		edgeEnds = new HashMap<SEdge, List<EObject>>
+		if (!notationType.equals(NotationType.UML)) {
+			membership = AggregationUtils.getMembership(m)
+			m.aggregations.forEach[
+				val node = toAggregationNode(it, context)
+				aggregationNodes.put(it, node)
+				graph.children.add(node)
+			]
+		} else {
+			membership = emptyMap
+		}
+		
 		// Create entity nodes and inheritance edges
 		extendedEntities = new ArrayList<Entity>
-		graph.children.addAll(m.entities.map[toSNode(context)])
-		graph.children.addAll(extendedEntities.map[inheritanceEdges(context)])
+		m.entities.forEach[ e | containerOf(e, graph).children.add(e.toSNode(context)) ]
+		extendedEntities.forEach[ e |
+			val edge = inheritanceEdges(e, context)
+			edge.routerKind = routerKind(e, e.extends)
+			edgeContainer(e, e.extends, graph).children.add(edge)
+		]
 		
 		// Create relationship nodes and edges
 		m.relationships.forEach[
 			if (!notationType.equals(NotationType.UML)) {
-				graph.children.add(relationshipNodes(it, context))
+				containerOf(it, graph).children.add(relationshipNodes(it, context))
 			} else if (notationType.equals(NotationType.UML) && it.third !== null) {
 				graph.children.add(relationshipNodes(it, context))
 			}
-			graph.children.addAll(addRelationEdges(it, context))
+			for (edge : addRelationEdges(it, context)) {
+				val ends = edgeEnds.get(edge)
+				edgeContainer(ends.get(0), ends.get(1), graph).children.add(edge)
+			}
 		]
 		graph.traceAndMark(m, context)
 		return graph;
+	}
+
+	def AggregationNode toAggregationNode(Aggregation aggregation, extension Context context) {
+		return (new AggregationNode [
+			id = idCache.uniqueId(aggregation, aggregation.name)
+			type = DiagramTypes.NODE_AGGREGATION
+			name = aggregation.name
+			children = new ArrayList<SModelElement>
+		]).traceAndMark(aggregation, context)
+	}
+	
+	/** The node (graph or aggregation box) that contains the node of the given entity or relationship. */
+	def SModelElement containerOf(EObject element, ERModel graph) {
+		val aggregation = membership.get(element)
+		return aggregation !== null ? aggregationNodes.get(aggregation) ?: graph : graph
+	}
+	
+	/** Edges inside one aggregation belong to its box, all others to the graph. */
+	def SModelElement edgeContainer(EObject source, EObject target, ERModel graph) {
+		val sourceContainer = containerOf(source, graph)
+		return sourceContainer === containerOf(target, graph) ? sourceContainer : graph
+	}
+	
+	/**
+	 * Edges that touch an aggregation box or a node inside one are routed along the bend points of the
+	 * server layout, which supports nested nodes. All other edges are routed by libavoid on the client.
+	 */
+	def String routerKind(EObject source, EObject target) {
+		val nested = #[source, target].exists[it instanceof Aggregation || membership.containsKey(it)]
+		return nested ? DiagramTypes.ROUTER_MANHATTAN : DiagramTypes.ROUTER_LIBAVOID
+	}
+	
+	/** Edges to aggregations can only be drawn if the aggregation box is shown. */
+	def boolean canConnect(RelationEntity relation) {
+		return relation !== null && !(relation.target instanceof Aggregation && !aggregationNodes.containsKey(relation.target))
 	}
 
 	def RelationshipNode relationshipNodes(Relationship relationship, extension Context context) {
@@ -105,6 +170,9 @@ class ERDiagramGenerator implements IDiagramGenerator {
 		val edges = new ArrayList<SModelElement>
 
 		if (model.notation !== null && model.notation?.notationType.equals(NotationType.UML) && rel.third === null) {
+			if (!canConnect(rel.first) || !canConnect(rel.second)) {
+				return edges
+			}
 			val source = idCache.getId(rel.first.target)
 			val target = idCache.getId(rel.second.target)
 			val relationshipType = rel.firstType.value
@@ -112,7 +180,7 @@ class ERDiagramGenerator implements IDiagramGenerator {
 			return edges
 		}
 		// for each RelationEntity create an edge that connects the entity with the relationship node
-		if (rel.first !== null) {
+		if (rel.first !== null && canConnect(rel.first)) {
 			var relationshipType = 0;
 			if(rel.firstType.equals(RelationshipType.AGGREGATION_LEFT) || rel.firstType.equals(RelationshipType.COMPOSITION_LEFT)) {
 				relationshipType = rel.firstType.value
@@ -121,7 +189,7 @@ class ERDiagramGenerator implements IDiagramGenerator {
 			val target = idCache.getId(rel)
 			edges.add(createEdgeAndAddToGraph(rel.first, null, source, target, relationshipType, context))
 		} 
-		if (rel.second !== null) {
+		if (rel.second !== null && canConnect(rel.second)) {
 			var relationshipType = 0;
 			if(rel.firstType.equals(RelationshipType.AGGREGATION_RIGHT) || rel.firstType.equals(RelationshipType.COMPOSITION_RIGHT)) {
 				relationshipType = rel.firstType.value
@@ -134,7 +202,7 @@ class ERDiagramGenerator implements IDiagramGenerator {
 			val target = idCache.getId(rel.second.target)
 			edges.add(createEdgeAndAddToGraph(rel.second, null, source, target, relationshipType, context))
 		} 
-		if (rel.third !== null) {
+		if (rel.third !== null && canConnect(rel.third)) {
 			var relationshipType = 0;
 			if(rel.secondType.equals(RelationshipType.AGGREGATION_RIGHT) || rel.secondType.equals(RelationshipType.COMPOSITION_RIGHT)) {
 				relationshipType = rel.secondType.value
@@ -150,8 +218,10 @@ class ERDiagramGenerator implements IDiagramGenerator {
 		val notationType = model.notation?.notationType ?: NotationType.DEFAULT
 		val relationship = relation.eContainer() as Relationship;
 		val edgeId = idCache.uniqueId(relation, source + ":" + relationship.name + ":" + target)
+		// semantic end points: participant and relationship node, or both participants (binary UML)
+		val ends = #[relation.target as EObject, targetRelation !== null ? targetRelation.target : relationship]
 
-		return (new NotationEdge [
+		val edge = (new NotationEdge [
 			id = edgeId
 			type = getEdgeType(relation, notationType)
 			sourceId = source
@@ -160,8 +230,11 @@ class ERDiagramGenerator implements IDiagramGenerator {
 			connectivity = getCardinality(relation)
 			isSource = relation.equals(relationship.first)
 			relationshipType = relType 
+			routerKind = routerKind(ends.get(0), ends.get(1))
 			children = createLabels(relation, targetRelation, notationType, edgeId, context)
 		]).traceAndMark(relation, context)
+		edgeEnds.put(edge, ends)
+		return edge
 	}
 	
 	def SLabel[] createLabels(RelationEntity relation, RelationEntity targetRelation, NotationType notation, String edgeId, extension Context context) {					  	
@@ -232,7 +305,7 @@ class ERDiagramGenerator implements IDiagramGenerator {
 					id = idCache.uniqueId(entityId + '.label')
 					type = DiagramTypes.ENTITY_LABEL
 					text = e.name
-				]).trace(e, EntityRelationshipPackage.Literals.ENTITY__NAME, -1),
+				]).trace(e, EntityRelationshipPackage.Literals.PARTICIPANT__NAME, -1),
 				(new SButton [
 					id = idCache.uniqueId(entityId + '.button')
 					type = DiagramTypes.BUTTON_EXPAND
@@ -316,8 +389,8 @@ class ERDiagramGenerator implements IDiagramGenerator {
 		]).traceAndMark(a, context)
 	}
 
-	def SEdge inheritanceEdges(Entity entity, extension Context context) {
-		return new SEdge [
+	def InheritanceEdge inheritanceEdges(Entity entity, extension Context context) {
+		return new InheritanceEdge [
 			sourceId = idCache.getId(entity)
 			targetId = idCache.getId(entity.extends)
 			id = idCache.uniqueId(entity + sourceId + ':extends:' + targetId)

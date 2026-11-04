@@ -4,6 +4,7 @@
 package org.big.erd.formatting2
 
 import org.big.erd.entityRelationship.Entity
+import org.big.erd.entityRelationship.Aggregation
 import org.big.erd.entityRelationship.Model
 import org.eclipse.xtext.formatting2.AbstractFormatter2
 import org.eclipse.xtext.formatting2.IFormattableDocument
@@ -31,12 +32,29 @@ class EntityRelationshipFormatter extends AbstractFormatter2 {
 		for (relationship : model.relationships) {
 			relationship.format
 		}
+		for (aggregation : model.aggregations) {
+			aggregation.format
+		}
+	}
+
+	def dispatch void format(Aggregation aggregation, extension IFormattableDocument document) {
+		aggregation.regionFor.keyword("aggregation").append[oneSpace]
+		aggregation.regionFor.feature(PARTICIPANT__NAME).surround[oneSpace]
+		val open = aggregation.regionFor.keyword("{")
+		val close = aggregation.regionFor.keyword("}")
+		interior(open, close, [indent])
+		// one relationship per line
+		open.append[newLine]
+		for (region : aggregation.regionFor.features(AGGREGATION__RELATIONSHIPS)) {
+			region.append[newLine]
+		}
+		close.append[setNewLines(1, 1, 2)]
 	}
 
 	def dispatch void format(Entity entity, extension IFormattableDocument document) {
 		entity.regionFor.keyword("weak").append[oneSpace]
 		entity.regionFor.keyword("entity").prepend[noSpace]
-		entity.regionFor.feature(ENTITY__NAME).surround[oneSpace]
+		entity.regionFor.feature(PARTICIPANT__NAME).surround[oneSpace]
 		
 		if (entity.extends !== null) {
 			entity.regionFor.keyword("extends").surround[oneSpace]

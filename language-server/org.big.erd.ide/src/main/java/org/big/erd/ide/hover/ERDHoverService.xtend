@@ -5,6 +5,7 @@ import org.eclipse.emf.ecore.EObject
 import org.eclipse.xtext.ide.labels.INameLabelProvider
 import org.eclipse.xtext.ide.server.hover.HoverService
 import org.big.erd.entityRelationship.Entity
+import org.big.erd.entityRelationship.Aggregation
 import org.big.erd.entityRelationship.AttributeType
 import org.big.erd.entityRelationship.Model
 import org.big.erd.entityRelationship.NotationType
@@ -36,6 +37,13 @@ class ERDHoverService extends HoverService {
       		
       		«keyText(element)»
       	'''
+      	Aggregation : '''
+      		*Aggregation* **«element.name»**
+      		
+      		---
+      		
+      		Relationships: «element.relationships.map[name].join(', ')»
+      	'''
         default : '''«getFirstLine(element)»'''
       }
     }
@@ -66,6 +74,8 @@ class ERDHoverService extends HoverService {
     		«IF model.entities.length !== 1»«model.entities.length» Entities, «ENDIF»
     		«IF model.relationships.length === 1»«model.relationships.length» Relationship«ENDIF»
     		«IF model.relationships.length !== 1»«model.relationships.length» Relationships«ENDIF»
+    		«IF model.aggregations.length === 1», 1 Aggregation«ENDIF»
+    		«IF model.aggregations.length > 1», «model.aggregations.length» Aggregations«ENDIF»
     	'''
     }
     

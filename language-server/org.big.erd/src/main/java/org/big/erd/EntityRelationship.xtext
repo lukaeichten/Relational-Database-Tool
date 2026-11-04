@@ -6,10 +6,14 @@ generate entityRelationship "http://www.big.org/erd/EntityRelationship"
 Model:
 	'erdiagram' name=ID
 	(notation=NotationOption?)
-	(entities+=Entity | relationships+=Relationship)*;
+	(entities+=Entity | relationships+=Relationship | aggregations+=Aggregation)*;
 
 NotationOption:
 	'notation' '=' notationType=NotationType;
+
+// Anything that can take part in a relationship
+Participant:
+	Entity | Aggregation;
 
 Entity:
 	(weak?='weak')? 'entity' name=ID ('extends' extends=[Entity])? '{'
@@ -22,8 +26,15 @@ Relationship:
 		(attributes += Attribute)*
 	'}';
 
+// Groups a set of relationships (and their participating entities) into one unit
+// that can itself take part in other relationships.
+Aggregation:
+	'aggregation' name=ID '{'
+		(relationships+=[Relationship])*
+	'}';
+
 RelationEntity:
-	target=[Entity] ('[' 
+	target=[Participant] ('[' 
 		cardinality=CardinalityType ('|' role=STRING)?
 	']')?;
 

@@ -16,6 +16,11 @@ export class RelationshipNode extends DiamondNode {
     weak: boolean;
 }
 
+/** Box around the relationships and entities of an ER aggregation. */
+export class AggregationNode extends RectangularNode {
+    name: string;
+}
+
 export class NotationEdge extends LibavoidEdge {
     isSource: boolean;
     notation: string;

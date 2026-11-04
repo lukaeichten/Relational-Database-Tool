@@ -1,5 +1,7 @@
 package org.big.erd.generator.nosql
 
+import static extension org.big.erd.util.AggregationUtils.*
+
 import org.big.erd.entityRelationship.Model
 import org.big.erd.entityRelationship.Entity
 import org.big.erd.entityRelationship.DataType
@@ -20,6 +22,7 @@ class MongoDbGenerator implements IErGenerator {
 	}
 	
 	def generate(Model model) {
+		rejectAggregations(model, "The MongoDB generator")
 		'''
 			use("«model.name»");
 			«'\n'»
@@ -89,7 +92,7 @@ class MongoDbGenerator implements IErGenerator {
 						$jsonSchema: {
 							bsonType: "object",
 							title: "«relationship.name» (Relationship) Object Validation",
-							required: [ "«relationship.first?.target.primaryKeys.map[key | key.name].join(', ')»", "«relationship.second?.target.primaryKeys.map[key | key.name].join(', ')»" ],
+							required: [ "«relationship.first?.entity.primaryKeys.map[key | key.name].join(', ')»", "«relationship.second?.entity.primaryKeys.map[key | key.name].join(', ')»" ],
 							properties: {
 								«FOR attribute : relationship.getAllKeysNameArray»
 								«attribute.name»: {
@@ -141,14 +144,14 @@ class MongoDbGenerator implements IErGenerator {
 	}
 
 	private def getAllKeysName(Relationship relationship) {
-		return '''«IF relationship.first?.target !== null»"«relationship.first?.target.primaryKeys.map[key | key.name].join(', ')»"«ENDIF»«IF relationship.second?.target !== null», "«relationship.second?.target.primaryKeys.map[key | key.name].join(', ')»"«ENDIF»«IF relationship.third?.target !== null», "«relationship.third?.target.primaryKeys.map[key | key.name].join(', ')»"«ENDIF»'''
+		return '''«IF relationship.first?.entity !== null»"«relationship.first?.entity.primaryKeys.map[key | key.name].join(', ')»"«ENDIF»«IF relationship.second?.entity !== null», "«relationship.second?.entity.primaryKeys.map[key | key.name].join(', ')»"«ENDIF»«IF relationship.third?.entity !== null», "«relationship.third?.entity.primaryKeys.map[key | key.name].join(', ')»"«ENDIF»'''
 	}
 
 	private def getAllKeysNameArray(Relationship relationship) {
 		val keys = newHashSet
-		if (relationship.first?.target !== null) { keys += relationship.first?.target?.primaryKeys }
-		if (relationship.second?.target !== null) { keys += relationship.second?.target?.primaryKeys }
-		if (relationship.third?.target !== null) { keys += relationship.third?.target?.primaryKeys }
+		if (relationship.first?.entity !== null) { keys += relationship.first?.entity?.primaryKeys }
+		if (relationship.second?.entity !== null) { keys += relationship.second?.entity?.primaryKeys }
+		if (relationship.third?.entity !== null) { keys += relationship.third?.entity?.primaryKeys }
 		return keys
 	}
 

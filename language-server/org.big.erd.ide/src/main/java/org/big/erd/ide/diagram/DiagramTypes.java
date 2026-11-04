@@ -10,6 +10,7 @@ public final class DiagramTypes {
 	// nodes
 	public static final String NODE_ENTITY = "node:entity";
 	public static final String NODE_RELATIONSHIP = "node:relationship";
+	public static final String NODE_AGGREGATION = "node:aggregation";
 	
 	// edges
 	public static final String EDGE = "edge";
@@ -34,6 +35,12 @@ public final class DiagramTypes {
 	public static final String LABEL_BOTTOM_RIGHT = "label:bottom-right";
 	public static final String LABEL_TOP_LEFT = "label:top-left";
 	public static final String LABEL_TOP_RIGHT = "label:top-right";
+	
+	// edge routers (client side)
+	/** default router for edges between top-level nodes */
+	public static final String ROUTER_LIBAVOID = "libavoid";
+	/** router for edges that touch an aggregation or a node inside one; follows the bend points of the server layout */
+	public static final String ROUTER_MANHATTAN = "manhattan";
 	
 	// other
 	public static final String BUTTON_EXPAND = "button:expand";

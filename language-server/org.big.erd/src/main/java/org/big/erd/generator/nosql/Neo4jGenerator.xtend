@@ -1,5 +1,7 @@
 package org.big.erd.generator.nosql
 
+import static extension org.big.erd.util.AggregationUtils.*
+
 import org.big.erd.generator.IErGenerator
 import org.big.erd.entityRelationship.Model
 import org.big.erd.entityRelationship.Entity
@@ -21,6 +23,7 @@ class Neo4jGenerator implements IErGenerator {
 	}
 	
 	def String generate(Model model) {
+		rejectAggregations(model, "The Neo4j generator")
 		return '''
 			// entities
 			«FOR entity : model.entities»
@@ -99,11 +102,11 @@ class Neo4jGenerator implements IErGenerator {
 		}
 
 		return ''' 
-			«IF third?.target === null»CREATE («first.target.name»)-[«relationship.name»:«relationship.name»{name: "«relationship.name»"«FOR attribute : relationship.attributes», «relationship.name»_«attribute.name»: "«attribute.datatype.transformDataType»"«ENDFOR» }]->(«second.target.name»)«'\n'»«ENDIF»
-			«IF third?.target !== null»CREATE («relationship.name»:«relationship.name»{name: "«relationship.name»"«FOR attribute : relationship.attributes», «relationship.name»_«attribute.name»: "«attribute.datatype.transformDataType»"«ENDFOR»})«'\n'»«ENDIF»
-			«IF third?.target !== null»CREATE («relationship.name»)-[«relationship.name»_«first.target.name»:«relationship.name»_«first.target.name» {«FOR attribute : relationship.attributes SEPARATOR ','»«attribute.name»: "«attribute.datatype.transformDataType»"«ENDFOR» }]->(«first.target.name»)«'\n'»«ENDIF»
-			«IF third?.target !== null»CREATE («relationship.name»)-[«relationship.name»_«second.target.name»:«relationship.name»_«second.target.name» {«FOR attribute : relationship.attributes SEPARATOR ','»«attribute.name»: "«attribute.datatype.transformDataType»"«ENDFOR» }]->(«second.target.name»)«'\n'»«ENDIF»
-			«IF third?.target !== null»CREATE («relationship.name»)-[«relationship.name»_«third.target.name»:«relationship.name»_«third.target.name» {«FOR attribute : relationship.attributes SEPARATOR ','»«attribute.name»: "«attribute.datatype.transformDataType»"«ENDFOR» }]->(«third.target.name»)«'\n'»«ENDIF»
+			«IF third?.entity === null»CREATE («first.entity.name»)-[«relationship.name»:«relationship.name»{name: "«relationship.name»"«FOR attribute : relationship.attributes», «relationship.name»_«attribute.name»: "«attribute.datatype.transformDataType»"«ENDFOR» }]->(«second.entity.name»)«'\n'»«ENDIF»
+			«IF third?.entity !== null»CREATE («relationship.name»:«relationship.name»{name: "«relationship.name»"«FOR attribute : relationship.attributes», «relationship.name»_«attribute.name»: "«attribute.datatype.transformDataType»"«ENDFOR»})«'\n'»«ENDIF»
+			«IF third?.entity !== null»CREATE («relationship.name»)-[«relationship.name»_«first.entity.name»:«relationship.name»_«first.entity.name» {«FOR attribute : relationship.attributes SEPARATOR ','»«attribute.name»: "«attribute.datatype.transformDataType»"«ENDFOR» }]->(«first.entity.name»)«'\n'»«ENDIF»
+			«IF third?.entity !== null»CREATE («relationship.name»)-[«relationship.name»_«second.entity.name»:«relationship.name»_«second.entity.name» {«FOR attribute : relationship.attributes SEPARATOR ','»«attribute.name»: "«attribute.datatype.transformDataType»"«ENDFOR» }]->(«second.entity.name»)«'\n'»«ENDIF»
+			«IF third?.entity !== null»CREATE («relationship.name»)-[«relationship.name»_«third.entity.name»:«relationship.name»_«third.entity.name» {«FOR attribute : relationship.attributes SEPARATOR ','»«attribute.name»: "«attribute.datatype.transformDataType»"«ENDFOR» }]->(«third.entity.name»)«'\n'»«ENDIF»
 		'''
 	}
 
@@ -127,7 +130,7 @@ class Neo4jGenerator implements IErGenerator {
 	}
 
 	private def getAllKeysName(Relationship relationship) {
-		return '''«IF relationship.first?.target !== null»"«relationship.first?.target.primaryKey.name»"«ENDIF»«IF relationship.second?.target !== null», "«relationship.second?.target.primaryKey.name»"«ENDIF»«IF relationship.third?.target !== null», "«relationship.third?.target.primaryKey.name»"«ENDIF»'''
+		return '''«IF relationship.first?.entity !== null»"«relationship.first?.entity.primaryKey.name»"«ENDIF»«IF relationship.second?.entity !== null», "«relationship.second?.entity.primaryKey.name»"«ENDIF»«IF relationship.third?.entity !== null», "«relationship.third?.entity.primaryKey.name»"«ENDIF»'''
 	}
 
 	private def getAllAttributes(Entity entity) {

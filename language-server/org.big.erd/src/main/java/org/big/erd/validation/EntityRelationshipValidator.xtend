@@ -16,6 +16,10 @@ import org.big.erd.entityRelationship.Relationship
 import org.big.erd.entityRelationship.RelationshipType
 import org.big.erd.entityRelationship.VisibilityType
 import org.big.erd.entityRelationship.Attribute
+import org.big.erd.entityRelationship.Aggregation
+import org.big.erd.util.AggregationUtils
+import java.util.HashSet
+import java.util.LinkedList
 
 /**
  * Custom ValidationRules with composed checks 
@@ -31,6 +35,16 @@ class EntityRelationshipValidator extends AbstractEntityRelationshipValidator {
 	public static final String MISSING_PRIMARY_KEY = "missingPrimaryKey";
 	public static final String MISSING_PARTIAL_KEY = "missingPartialKey";
 	public static final String INVALID_CARDINALITY = "invalidCardinality";
+	public static final String EMPTY_AGGREGATION = "emptyAggregation";
+	public static final String DUPLICATE_AGGREGATION_MEMBER = "duplicateAggregationMember";
+	public static final String RELATIONSHIP_IN_MULTIPLE_AGGREGATIONS = "relationshipInMultipleAggregations";
+	public static final String ENTITY_IN_MULTIPLE_AGGREGATIONS = "entityInMultipleAggregations";
+	public static final String WEAK_RELATIONSHIP_IN_AGGREGATION = "weakRelationshipInAggregation";
+	public static final String NESTED_AGGREGATION = "nestedAggregation";
+	public static final String AGGREGATION_NOT_CONNECTED = "aggregationNotConnected";
+	public static final String AMBIGUOUS_AGGREGATION_ENTITY = "ambiguousAggregationEntity";
+	public static final String WEAK_RELATIONSHIP_WITH_AGGREGATION = "weakRelationshipWithAggregation";
+	public static final String AGGREGATION_IN_UML = "aggregationInUml";
 	
 	@Check
 	def checkKeys(Entity entity) {
@@ -88,14 +102,14 @@ class EntityRelationshipValidator extends AbstractEntityRelationshipValidator {
 				if(notation.equals(NotationType.UML)){
 					if(!relationship.firstType.equals(RelationshipType.DEFAULT) &&
 					   !relationship.secondType.equals(RelationshipType.DEFAULT)){
-						warning('''Aggregation only supported for UML''', relationship, RELATIONSHIP__SECOND_TYPE)
+						warning('''UML aggregation/composition arrows are only supported between two entities''', relationship, RELATIONSHIP__SECOND_TYPE)
 					}
 				}else{
 					if(!relationship.firstType.equals(RelationshipType.DEFAULT)){
-						warning('''Aggregation only supported for UML''', relationship, RELATIONSHIP__FIRST_TYPE)
+						warning('''UML aggregation/composition arrows (o-, -o, *-, -*) are only supported in UML notation''', relationship, RELATIONSHIP__FIRST_TYPE)
 					}
 					if(!relationship.secondType.equals(RelationshipType.DEFAULT)){
-						warning('''Aggregation only supported for UML''', relationship, RELATIONSHIP__SECOND_TYPE)
+						warning('''UML aggregation/composition arrows (o-, -o, *-, -*) are only supported in UML notation''', relationship, RELATIONSHIP__SECOND_TYPE)
 					}
 				}
 			}
@@ -111,6 +125,100 @@ class EntityRelationshipValidator extends AbstractEntityRelationshipValidator {
 				warning('''Use visibility operators only for UML''', attribute, ATTRIBUTE__VISIBILITY)
 		
 			}
+		}
+	}
+	
+	// ---------------------------------------------------------------------
+	// ER aggregations
+	// ---------------------------------------------------------------------
+	
+	@Check
+	def checkAggregationMembers(Aggregation aggregation) {
+		val model = aggregation.eContainer
+		if (!(model instanceof Model)) {
+			return
+		}
+		val members = aggregation.relationships
+		if (members.isEmpty) {
+			error('''Aggregation '«aggregation.name»' must contain at least one relationship''', aggregation, PARTICIPANT__NAME, EMPTY_AGGREGATION)
+			return
+		}
+		val seen = new HashSet<Relationship>
+		for (var i = 0; i < members.size; i++) {
+			val relationship = members.get(i)
+			if (relationship !== null && !relationship.eIsProxy) {
+				if (!seen.add(relationship)) {
+					error('''Relationship '«relationship.name»' is listed more than once''', aggregation, AGGREGATION__RELATIONSHIPS, i, DUPLICATE_AGGREGATION_MEMBER)
+				} else {
+					// a relationship may belong to only one aggregation
+					val other = (model as Model).aggregations.findFirst[it !== aggregation && it.relationships.contains(relationship)]
+					if (other !== null) {
+						error('''Relationship '«relationship.name»' is already part of aggregation '«other.name»'«»''', aggregation, AGGREGATION__RELATIONSHIPS, i, RELATIONSHIP_IN_MULTIPLE_AGGREGATIONS)
+					}
+					if (relationship.weak) {
+						error('''Weak relationship '«relationship.name»' cannot be part of an aggregation''', aggregation, AGGREGATION__RELATIONSHIPS, i, WEAK_RELATIONSHIP_IN_AGGREGATION)
+					}
+					if (AggregationUtils.referencesAggregation(relationship)) {
+						error('''Relationship '«relationship.name»' connects an aggregation and cannot be part of another aggregation (aggregations cannot be nested)''', aggregation, AGGREGATION__RELATIONSHIPS, i, NESTED_AGGREGATION)
+					}
+					if (members.size > 1) {
+						// an entity that appears twice in one relationship has two roles, so it is unclear which one connects to the other relationships
+						val targets = AggregationUtils.getParticipants(relationship).map[target].filter(Entity).toList
+						val repeated = targets.filter[e | targets.filter[it === e].size > 1].toSet
+						for (entity : repeated) {
+							error('''Entity '«entity.name»' takes part in '«relationship.name»' more than once, so it cannot be used in an aggregation with several relationships''', aggregation, AGGREGATION__RELATIONSHIPS, i, AMBIGUOUS_AGGREGATION_ENTITY)
+						}
+					}
+				}
+			}
+		}
+		
+		// an entity may belong to only one aggregation
+		for (entity : AggregationUtils.getMemberEntities(aggregation)) {
+			val other = (model as Model).aggregations.findFirst[
+				it !== aggregation && AggregationUtils.getMemberEntities(it).contains(entity)
+			]
+			if (other !== null) {
+				error('''Entity '«entity.name»' is part of aggregations '«aggregation.name»' and '«other.name»'; an entity can belong to only one aggregation''', aggregation, PARTICIPANT__NAME, ENTITY_IN_MULTIPLE_AGGREGATIONS)
+			}
+		}
+		
+		// all relationships should be connected through shared entities
+		if (!isConnected(aggregation)) {
+			warning('''The relationships of aggregation '«aggregation.name»' are not connected through shared entities''', aggregation, PARTICIPANT__NAME, AGGREGATION_NOT_CONNECTED)
+		}
+		
+		if ((model as Model).notation?.notationType == NotationType.UML) {
+			warning('''Aggregations are not shown in UML notation''', aggregation, PARTICIPANT__NAME, AGGREGATION_IN_UML)
+		}
+	}
+	
+	private def boolean isConnected(Aggregation aggregation) {
+		val members = AggregationUtils.getMemberRelationships(aggregation)
+		if (members.size <= 1) {
+			return true
+		}
+		val visited = new HashSet<Relationship>
+		val queue = new LinkedList<Relationship>
+		queue.add(members.head)
+		visited.add(members.head)
+		while (!queue.isEmpty) {
+			val current = queue.poll
+			val entities = AggregationUtils.getParticipants(current).map[target].toSet
+			for (next : members) {
+				if (!visited.contains(next) && AggregationUtils.getParticipants(next).exists[entities.contains(target)]) {
+					visited.add(next)
+					queue.add(next)
+				}
+			}
+		}
+		return visited.size == members.size
+	}
+	
+	@Check
+	def checkWeakRelationshipParticipants(Relationship relationship) {
+		if (relationship.weak && AggregationUtils.referencesAggregation(relationship)) {
+			error('''Weak relationship '«relationship.name»' can only connect entities, not aggregations''', relationship, RELATIONSHIP__NAME, WEAK_RELATIONSHIP_WITH_AGGREGATION)
 		}
 	}
 }

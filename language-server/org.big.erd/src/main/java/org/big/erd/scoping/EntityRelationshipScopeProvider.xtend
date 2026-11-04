@@ -19,8 +19,18 @@ import static extension org.eclipse.xtext.EcoreUtil2.*
 class EntityRelationshipScopeProvider extends AbstractEntityRelationshipScopeProvider {
 
         override getScope(EObject context, EReference reference) {
+            // relationships can connect entities and aggregations
             if (reference == EntityRelationshipPackage.Literals.RELATION_ENTITY__TARGET) {
-            	return Scopes.scopeFor(context.getContainerOfType(Model)?.entities ?: emptyList)
+            	val model = context.getContainerOfType(Model)
+            	if (model === null) {
+            		return Scopes.scopeFor(emptyList)
+            	}
+            	return Scopes.scopeFor(model.entities + model.aggregations)
+            }
+            
+            // aggregations group relationships of the same model
+            if (reference == EntityRelationshipPackage.Literals.AGGREGATION__RELATIONSHIPS) {
+            	return Scopes.scopeFor(context.getContainerOfType(Model)?.relationships ?: emptyList)
             }
             
             // do not suggest self-inheritance

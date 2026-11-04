@@ -9,7 +9,7 @@
             "include": "#comments"
         }, {
 			"name": "entity.name.type.erdiagram",
-			"match": "\\b(entity|relationship)\\b"
+			"match": "\\b(entity|relationship|aggregation)\\b"
 		}, {
             "name": "entity.name.tag.erdiagram",
 			"match": "\\b(extends|weak)\\b"

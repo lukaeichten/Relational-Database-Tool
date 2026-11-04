@@ -4,7 +4,13 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+### New
+
+- ER aggregations: the new `aggregation` element groups relationships and their entities into a unit that can take part in other relationships. Drawn as a box in the diagram (not shown in UML notation) and supported by the SQL export (composite foreign keys to the aggregated relationship tables). The NoSQL exports reject models with aggregations. See [`aggregation.erd`](https://github.com/borkdominik/bigER/blob/main/examples/aggregation.erd).
+
 ### Changed
+
+- Warnings about the UML arrows `o-`, `-o`, `*-` and `-*` now call them "UML aggregation/composition arrows", to distinguish them from ER aggregations.
 
 - SQL export enforces relationship cardinalities: 1:N and 1:1 relationships without attributes become foreign key columns (`NOT NULL` for `[1]`, `UNIQUE` for 1:1), relationship tables get primary/unique keys based on cardinalities, and foreign keys are added with `ALTER TABLE` after all tables. Minimum cardinalities that cannot be enforced are listed as SQL comments. `[N]` is treated as "zero or more".
 - SQL import reads the new export format (unique keys, named foreign keys, foreign keys in entity tables) and accepts Unix line endings.

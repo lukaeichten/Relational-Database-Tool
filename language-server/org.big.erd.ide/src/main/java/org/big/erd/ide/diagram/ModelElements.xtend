@@ -39,15 +39,37 @@ class RelationshipNode extends SNode {
 	}
 }
 
+/** Box around the relationships and entities of an ER aggregation. */
+@Accessors
+class AggregationNode extends SNode {
+	String name
+
+	new() { }
+	new((AggregationNode) => void initializer) {
+		initializer.apply(this)
+	}
+}
+
 @Accessors
 class NotationEdge extends SEdge {
 	Boolean isSource
 	String connectivity
 	String notation
 	Integer relationshipType
+	String routerKind
 
 	new() { }
 	new((NotationEdge) => void initializer) {
+		initializer.apply(this)
+	}
+}
+
+@Accessors
+class InheritanceEdge extends SEdge {
+	String routerKind
+
+	new() { }
+	new((InheritanceEdge) => void initializer) {
 		initializer.apply(this)
 	}
 }

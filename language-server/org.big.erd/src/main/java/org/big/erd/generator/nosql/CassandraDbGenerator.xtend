@@ -1,5 +1,7 @@
 package org.big.erd.generator.nosql
 
+import static extension org.big.erd.util.AggregationUtils.*
+
 import org.big.erd.entityRelationship.Model
 import org.big.erd.entityRelationship.Entity
 import org.big.erd.entityRelationship.DataType
@@ -21,6 +23,7 @@ class CassandraDbGenerator implements IErGenerator {
 	}
 	
 	def String generate(Model model) {
+		rejectAggregations(model, "The CassandraDB CQL generator")
 		'''
 			CREATE KEYSPACE «model.name» WITH REPLICATION = {'class': 'SimpleStrategy', 'replication_factor': 2};
 			USE «model.name»;
@@ -51,17 +54,17 @@ class CassandraDbGenerator implements IErGenerator {
 	}
 	
 	private def toTable(Relationship relationship) {
-		val keySource = relationship.first.target?.getPrimaryKeysName
-		val keyTarget = relationship.second.target?.getPrimaryKeysName
+		val keySource = relationship.first.entity?.getPrimaryKeysName
+		val keyTarget = relationship.second.entity?.getPrimaryKeysName
 		return ''' 
 				CREATE TABLE «relationship.name»(
-				«relationship.first.target.foreignKeyRef»,
-				«relationship.second.target.foreignKeyRef»,
-				«IF relationship.third?.target !== null»«relationship.third.target.foreignKeyRef»,«ENDIF»
+				«relationship.first.entity.foreignKeyRef»,
+				«relationship.second.entity.foreignKeyRef»,
+				«IF relationship.third?.entity !== null»«relationship.third.entity.foreignKeyRef»,«ENDIF»
 				«FOR attribute : relationship.attributes»
 					«'\t'»«attribute.name» «attribute.datatype.transformDataType»,
 				«ENDFOR»
-				«'\t'»PRIMARY KEY («keySource», «keyTarget»«IF relationship.third?.target !== null», «relationship.third.target.getPrimaryKeysName»«ENDIF»)
+				«'\t'»PRIMARY KEY («keySource», «keyTarget»«IF relationship.third?.entity !== null», «relationship.third.entity.getPrimaryKeysName»«ENDIF»)
 				) WITH comment='relationship';«'\n'»«'\n'»
 			'''
 	}
@@ -157,18 +160,18 @@ class CassandraDbGenerator implements IErGenerator {
 	}
 
 	private def getStrongEntity(Relationship r) {
-		if (r.first.target.isWeak) {
-			return r.second.target
+		if (r.first.entity.isWeak) {
+			return r.second.entity
 		} else {
-			return r.first.target
+			return r.first.entity
 		}
 	}
 
 	private def getWeakEntity(Relationship r) {
-		if (r.first.target.isWeak) {
-			return r.first.target
+		if (r.first.entity.isWeak) {
+			return r.first.entity
 		} else {
-			return r.second.target
+			return r.second.entity
 		}
 	}
 

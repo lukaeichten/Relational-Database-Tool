@@ -9,23 +9,27 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
+import org.big.erd.entityRelationship.Aggregation;
 import org.big.erd.entityRelationship.Attribute;
 import org.big.erd.entityRelationship.AttributeType;
 import org.big.erd.entityRelationship.CardinalityType;
 import org.big.erd.entityRelationship.Entity;
 import org.big.erd.entityRelationship.Model;
+import org.big.erd.entityRelationship.Participant;
 import org.big.erd.entityRelationship.RelationEntity;
 import org.big.erd.entityRelationship.Relationship;
 import org.big.erd.generator.IErGenerator;
 import org.big.erd.generator.sql.SqlSchema.Column;
 import org.big.erd.generator.sql.SqlSchema.ForeignKey;
 import org.big.erd.generator.sql.SqlSchema.Table;
+import org.big.erd.util.AggregationUtils;
 import org.eclipse.emf.ecore.resource.Resource;
 import org.eclipse.xtend2.lib.StringConcatenation;
 import org.eclipse.xtext.generator.IFileSystemAccess2;
@@ -126,6 +130,13 @@ public class SqlGenerator implements IErGenerator {
 	// Cardinalities are read "across": in A[1] -> B[N], [1] means every B is
 	// related to exactly one A, [N] means an A is related to any number of Bs.
 	// [N] and [1..N] are treated as "zero or more" (no minimum is enforced).
+	//
+	// Aggregations: every relationship inside an aggregation gets its own table,
+	// named <aggregation>_<relationship>. An aggregation with one relationship is
+	// represented by that table. An aggregation with several relationships gets an
+	// additional table named after the aggregation, which holds the key of each
+	// member entity and references every relationship table. Relationships that
+	// connect an aggregation reference its table with a composite foreign key.
 	// ---------------------------------------------------------------------
 
 	private static final String ON_DELETE_CASCADE = "CASCADE";
@@ -144,23 +155,67 @@ public class SqlGenerator implements IErGenerator {
 		}
 	}
 
+	/** Table and key columns of a relationship that is mapped to its own table. */
+	private static class RelationshipTable {
+		final String name;
+		final List<RelationEntity> participants;
+		final List<List<KeyColumn>> participantColumns;
+
+		RelationshipTable(String name, List<RelationEntity> participants, List<List<KeyColumn>> participantColumns) {
+			this.name = name;
+			this.participants = participants;
+			this.participantColumns = participantColumns;
+		}
+	}
+
 	/** State of a single schema build. */
 	private static class BuildContext {
 		final SqlSchema schema = new SqlSchema();
 		/** effective primary key per entity name (the entity's table may store the key under renamed columns) */
 		final Map<String, List<KeyColumn>> keys = new HashMap<>();
+		/** aggregation of each entity and relationship that is part of one */
+		final Map<Object, Aggregation> membership;
+		/** table that represents each aggregation */
+		final Map<Aggregation, String> aggregationTables = new HashMap<>();
+		/** primary key of the table that represents each aggregation */
+		final Map<Aggregation, List<KeyColumn>> aggregationKeys = new HashMap<>();
+		/** tables of relationships that are part of an aggregation */
+		final Map<Relationship, RelationshipTable> memberTables = new HashMap<>();
 
-		List<KeyColumn> keyOf(Entity entity) {
-			List<KeyColumn> key = keys.get(entity.getName());
+		BuildContext(Model diagram) {
+			membership = AggregationUtils.getMembership(diagram);
+		}
+
+		List<KeyColumn> keyOf(Participant participant) {
+			List<KeyColumn> key = participant instanceof Aggregation
+					? aggregationKeys.get(participant)
+					: keys.get(participant.getName());
 			if (key == null) {
-				throw new IllegalArgumentException("Entity " + entity.getName() + " not yet processed.");
+				throw new IllegalArgumentException(participant.getName() + " not yet processed.");
 			}
 			return key;
+		}
+
+		/** Name of the table that stores the given entity or aggregation. */
+		String tableOf(Participant participant) {
+			if (participant instanceof Aggregation) {
+				String table = aggregationTables.get(participant);
+				if (table == null) {
+					throw new IllegalArgumentException("Aggregation " + participant.getName() + " not yet processed.");
+				}
+				return table;
+			}
+			return participant.getName();
+		}
+
+		/** Aggregation that contains the relationship, or null. */
+		Aggregation aggregationOf(Relationship relationship) {
+			return membership.get(relationship);
 		}
 	}
 
 	public SqlSchema buildSchema(final Model diagram) {
-		BuildContext ctx = new BuildContext();
+		BuildContext ctx = new BuildContext(diagram);
 		for (final Entity entity : diagram.getEntities()) {
 			if (!entity.isWeak()) {
 				buildEntityTable(ctx, entity);
@@ -171,8 +226,17 @@ public class SqlGenerator implements IErGenerator {
 				buildWeakEntityTable(ctx, relationship);
 			}
 		}
+		// aggregations must exist before the relationships that connect them
+		for (final Aggregation aggregation : diagram.getAggregations()) {
+			for (final Relationship relationship : AggregationUtils.getMemberRelationships(aggregation)) {
+				if (!relationship.isWeak() && ctx.aggregationOf(relationship) == aggregation) {
+					buildRelationship(ctx, relationship);
+				}
+			}
+			buildAggregation(ctx, aggregation);
+		}
 		for (final Relationship relationship : diagram.getRelationships()) {
-			if (!relationship.isWeak()) {
+			if (!relationship.isWeak() && ctx.aggregationOf(relationship) == null) {
 				buildRelationship(ctx, relationship);
 			}
 		}
@@ -190,7 +254,7 @@ public class SqlGenerator implements IErGenerator {
 
 	private void buildWeakEntityTable(BuildContext ctx, Relationship relationship) {
 		final RelationEntity strongParticipant = this.getStrongParticipant(relationship);
-		final Entity strong = strongParticipant.getTarget();
+		final Entity strong = asEntity(strongParticipant);
 		final Entity weak = this.getWeakEntity(relationship);
 		Table table = ctx.schema.addTable(weak.getName());
 
@@ -243,7 +307,8 @@ public class SqlGenerator implements IErGenerator {
 			referenced = isSingle(c1) ? first : second;
 		}
 
-		if (relationship.getAttributes().isEmpty()) {
+		// relationships inside an aggregation always get their own table, so that the aggregation can reference it
+		if (relationship.getAttributes().isEmpty() && ctx.aggregationOf(relationship) == null) {
 			buildForeignKeyMapping(ctx, relationship, holder, referenced, oneToOne);
 		} else {
 			buildRelationshipTable(ctx, relationship, holder, referenced, oneToOne);
@@ -254,11 +319,11 @@ public class SqlGenerator implements IErGenerator {
 	 * Maps a 1:N or 1:1 relationship without attributes to foreign key columns in the holder's table.
 	 */
 	private void buildForeignKeyMapping(BuildContext ctx, Relationship relationship, RelationEntity holder, RelationEntity referenced, boolean oneToOne) {
-		Entity holderEntity = holder.getTarget();
-		Entity referencedEntity = referenced.getTarget();
+		Participant holderEntity = holder.getTarget();
+		Participant referencedEntity = referenced.getTarget();
 		ctx.keyOf(holderEntity);
 		List<KeyColumn> referencedKey = ctx.keyOf(referencedEntity);
-		Table table = ctx.schema.getTable(holderEntity.getName());
+		Table table = ctx.schema.getTable(ctx.tableOf(holderEntity));
 
 		Set<String> usedNames = new HashSet<>(table.getColumnNames());
 		List<KeyColumn> columns = referencingColumns(referenced, referencedKey, usedNames);
@@ -273,7 +338,7 @@ public class SqlGenerator implements IErGenerator {
 		if (oneToOne && !columnNames.isEmpty()) {
 			table.getUniqueKeys().add(columnNames);
 		}
-		addForeignKey(table, "fk_" + relationship.getName(), columns, referencedEntity.getName(), referencedKey,
+		addForeignKey(table, "fk_" + relationship.getName(), columns, ctx.tableOf(referencedEntity), referencedKey,
 				mandatory ? null : ON_DELETE_SET_NULL);
 
 		if (oneToOne && holder.getCardinality() == CardinalityType.ONE) {
@@ -287,15 +352,16 @@ public class SqlGenerator implements IErGenerator {
 	 */
 	private void buildRelationshipTable(BuildContext ctx, Relationship relationship, RelationEntity holder, RelationEntity referenced, boolean oneToOne) {
 		List<RelationEntity> participants = getParticipants(relationship);
-		Table table = ctx.schema.addTable(relationship.getName());
+		Table table = ctx.schema.addTable(relationshipTableName(ctx, relationship));
 		Set<String> usedNames = new HashSet<>();
 		List<KeyColumn> attributes = deduplicate(relationship.getAttributes(), usedNames);
 		List<List<KeyColumn>> participantColumns = addParticipantColumns(ctx, table, participants, usedNames);
 		addColumns(table, attributes);
+		registerMemberTable(ctx, relationship, table, participants, participantColumns);
 
 		List<KeyColumn> holderColumns = participantColumns.get(participants.indexOf(holder));
 		List<KeyColumn> referencedColumns = participantColumns.get(participants.indexOf(referenced));
-		setPrimaryKey(ctx, table, relationship.getName(), Collections.singletonList(holderColumns));
+		setPrimaryKey(ctx, table, table.getName(), Collections.singletonList(holderColumns));
 		if (oneToOne && !referencedColumns.isEmpty()) {
 			table.getUniqueKeys().add(names(referencedColumns));
 		}
@@ -315,11 +381,12 @@ public class SqlGenerator implements IErGenerator {
 	 * is determined by the others, which yields a candidate key without its columns.
 	 */
 	private void buildRelationshipTable(BuildContext ctx, Relationship relationship, List<RelationEntity> participants) {
-		Table table = ctx.schema.addTable(relationship.getName());
+		Table table = ctx.schema.addTable(relationshipTableName(ctx, relationship));
 		Set<String> usedNames = new HashSet<>();
 		List<KeyColumn> attributes = deduplicate(relationship.getAttributes(), usedNames);
 		List<List<KeyColumn>> participantColumns = addParticipantColumns(ctx, table, participants, usedNames);
 		addColumns(table, attributes);
+		registerMemberTable(ctx, relationship, table, participants, participantColumns);
 
 		List<List<List<KeyColumn>>> candidateKeys = new ArrayList<>();
 		if (participants.size() > 2) {
@@ -337,7 +404,7 @@ public class SqlGenerator implements IErGenerator {
 		if (candidateKeys.isEmpty()) {
 			candidateKeys.add(participantColumns);
 		}
-		setPrimaryKey(ctx, table, relationship.getName(), candidateKeys.get(0));
+		setPrimaryKey(ctx, table, table.getName(), candidateKeys.get(0));
 		for (int i = 1; i < candidateKeys.size(); i++) {
 			List<String> unique = new ArrayList<>();
 			for (List<KeyColumn> part : candidateKeys.get(i)) {
@@ -351,7 +418,7 @@ public class SqlGenerator implements IErGenerator {
 	private List<List<KeyColumn>> addParticipantColumns(BuildContext ctx, Table table, List<RelationEntity> participants, Set<String> usedNames) {
 		List<List<KeyColumn>> participantColumns = new ArrayList<>();
 		for (RelationEntity participant : participants) {
-			Entity entity = participant.getTarget();
+			Participant entity = participant.getTarget();
 			List<KeyColumn> columns = entity == null ? List.of() : referencingColumns(participant, ctx.keyOf(entity), usedNames);
 			participantColumns.add(columns);
 			addColumns(table, columns);
@@ -361,16 +428,16 @@ public class SqlGenerator implements IErGenerator {
 
 	private void addParticipantForeignKeys(BuildContext ctx, Table table, List<RelationEntity> participants, List<List<KeyColumn>> participantColumns) {
 		for (int i = 0; i < participants.size(); i++) {
-			Entity entity = participants.get(i).getTarget();
+			Participant entity = participants.get(i).getTarget();
 			if (entity != null) {
 				List<KeyColumn> columns = participantColumns.get(i);
-				addForeignKey(table, foreignKeyName(table, columns), columns, entity.getName(), ctx.keyOf(entity), ON_DELETE_CASCADE);
+				addForeignKey(table, foreignKeyName(table, columns), columns, ctx.tableOf(entity), ctx.keyOf(entity), ON_DELETE_CASCADE);
 			}
 		}
 	}
 
 	/** Note for a cardinality [1] on {@code required}: every {@code entity} needs a related {@code required}. */
-	private String minimumNotEnforced(Relationship relationship, Entity entity, Entity required) {
+	private String minimumNotEnforced(Relationship relationship, Participant entity, Participant required) {
 		return relationship.getName() + ": each " + entity.getName() + " requires a related " + required.getName()
 				+ " (cardinality [1] of " + required.getName() + "); this minimum is not enforced.";
 	}
@@ -385,6 +452,100 @@ public class SqlGenerator implements IErGenerator {
 		String required = participants.get(index).getTarget().getName();
 		return relationship.getName() + ": each combination of " + String.join(" and ", others) + " requires a related " + required
 				+ " (cardinality [1] of " + required + "); this minimum is not enforced.";
+	}
+
+	/** Name of the table of a relationship: prefixed with the aggregation name if it is part of one. */
+	private String relationshipTableName(BuildContext ctx, Relationship relationship) {
+		Aggregation aggregation = ctx.aggregationOf(relationship);
+		return aggregation == null ? relationship.getName() : aggregation.getName() + "_" + relationship.getName();
+	}
+
+	private void registerMemberTable(BuildContext ctx, Relationship relationship, Table table, List<RelationEntity> participants, List<List<KeyColumn>> participantColumns) {
+		if (ctx.aggregationOf(relationship) != null) {
+			ctx.memberTables.put(relationship, new RelationshipTable(table.getName(), participants, participantColumns));
+		}
+	}
+
+	/**
+	 * Determines the table and key that represent an aggregation.
+	 * With one relationship, this is the relationship's table. With several relationships, a table
+	 * named after the aggregation is created. It stores the key of every member entity once and
+	 * references each relationship table, so that each row is a valid combination of related rows.
+	 */
+	private void buildAggregation(BuildContext ctx, Aggregation aggregation) {
+		List<RelationshipTable> members = new ArrayList<>();
+		for (Relationship relationship : AggregationUtils.getMemberRelationships(aggregation)) {
+			RelationshipTable member = ctx.memberTables.get(relationship);
+			if (member != null) {
+				members.add(member);
+			}
+		}
+		if (members.isEmpty()) {
+			return;
+		}
+		if (members.size() == 1) {
+			String tableName = members.get(0).name;
+			ctx.aggregationTables.put(aggregation, tableName);
+			ctx.aggregationKeys.put(aggregation, ctx.keys.get(tableName));
+			return;
+		}
+
+		Table table = ctx.schema.addTable(aggregation.getName());
+		Set<String> usedNames = new HashSet<>();
+		// key columns per member entity; an entity that appears in several relationships connects them
+		Map<Entity, List<KeyColumn>> entityColumns = new LinkedHashMap<>();
+		for (RelationshipTable member : members) {
+			for (RelationEntity participant : member.participants) {
+				Entity entity = asEntity(participant);
+				if (!entityColumns.containsKey(entity)) {
+					List<KeyColumn> columns = prefixedColumns(toIdentifier(entity.getName()), ctx.keyOf(entity), usedNames);
+					addColumns(table, columns);
+					entityColumns.put(entity, columns);
+				}
+			}
+		}
+		List<List<KeyColumn>> key = new ArrayList<>(entityColumns.values());
+		setPrimaryKey(ctx, table, table.getName(), key);
+		ctx.aggregationTables.put(aggregation, table.getName());
+		ctx.aggregationKeys.put(aggregation, ctx.keys.get(table.getName()));
+
+		for (RelationshipTable member : members) {
+			List<KeyColumn> columns = new ArrayList<>();
+			List<KeyColumn> refColumns = new ArrayList<>();
+			for (int i = 0; i < member.participants.size(); i++) {
+				Entity entity = asEntity(member.participants.get(i));
+				if (!entityColumns.get(entity).isEmpty() && columns.containsAll(entityColumns.get(entity))) {
+					throw new IllegalArgumentException("Entity " + entity.getName() + " takes part in " + member.name
+							+ " more than once and cannot be used in aggregation " + aggregation.getName() + ".");
+				}
+				columns.addAll(entityColumns.get(entity));
+				refColumns.addAll(member.participantColumns.get(i));
+			}
+			Table memberTable = ctx.schema.getTable(member.name);
+			ensureUnique(memberTable, names(refColumns));
+			addForeignKey(table, "fk_" + table.getName() + "_" + member.name, columns, member.name, refColumns, ON_DELETE_CASCADE);
+		}
+	}
+
+	/** Makes sure that the columns are a primary or unique key of the table, so that a foreign key can reference them. */
+	private void ensureUnique(Table table, List<String> columns) {
+		Set<String> wanted = new HashSet<>(columns);
+		if (new HashSet<>(table.getPrimaryKey()).equals(wanted)) {
+			return;
+		}
+		for (List<String> unique : table.getUniqueKeys()) {
+			if (new HashSet<>(unique).equals(wanted)) {
+				return;
+			}
+		}
+		table.getUniqueKeys().add(new ArrayList<>(columns));
+	}
+
+	private static Entity asEntity(RelationEntity participant) {
+		if (!(participant.getTarget() instanceof Entity)) {
+			throw new IllegalArgumentException("Expected an entity instead of " + participant.getTarget().getName() + ".");
+		}
+		return (Entity) participant.getTarget();
 	}
 
 	private static boolean isSingle(CardinalityType cardinality) {
@@ -403,6 +564,11 @@ public class SqlGenerator implements IErGenerator {
 		String prefix = participant.getRole() != null && !participant.getRole().isBlank()
 				? toIdentifier(participant.getRole())
 				: toIdentifier(participant.getTarget().getName());
+		return prefixedColumns(prefix, key, usedNames);
+	}
+
+	/** Creates the columns that reference the given key, named {@code <prefix>_<key>}. */
+	private List<KeyColumn> prefixedColumns(String prefix, List<KeyColumn> key, Set<String> usedNames) {
 		List<KeyColumn> result = new ArrayList<>();
 		for (KeyColumn column : key) {
 			String baseName = column.name.toLowerCase(Locale.ROOT).startsWith(prefix + "_") ? column.name : prefix + "_" + column.name;
@@ -494,7 +660,7 @@ public class SqlGenerator implements IErGenerator {
 	}
 
 	private RelationEntity getStrongParticipant(final Relationship r) {
-		if (r.getFirst().getTarget().isWeak()) {
+		if (asEntity(r.getFirst()).isWeak()) {
 			return r.getSecond();
 		} else {
 			return r.getFirst();
@@ -502,10 +668,10 @@ public class SqlGenerator implements IErGenerator {
 	}
 
 	private Entity getWeakEntity(final Relationship r) {
-		if (r.getFirst().getTarget().isWeak()) {
-			return r.getFirst().getTarget();
+		if (asEntity(r.getFirst()).isWeak()) {
+			return asEntity(r.getFirst());
 		} else {
-			return r.getSecond().getTarget();
+			return asEntity(r.getSecond());
 		}
 	}
 

@@ -102,6 +102,42 @@ class ErFormatterTest {
 		assertEquals(expected, format(source));
 	}
 	
+	@Test def void testFormatAggregation() {
+		val String source = '''
+			erdiagram Model
+			
+			entity Entity1 {}
+			entity Entity2 {}
+			
+			relationship Rel1 {
+				Entity1[N] -> Entity2[N]
+			}
+			relationship Rel2 {
+				Entity1[N] -> Entity2[N]
+			}
+			aggregation   Agg  {   Rel1 Rel2 }
+		''';
+		
+		val String expected = '''
+			erdiagram Model
+			
+			entity Entity1 {}
+			entity Entity2 {}
+			
+			relationship Rel1 {
+				Entity1[N] -> Entity2[N]
+			}
+			relationship Rel2 {
+				Entity1[N] -> Entity2[N]
+			}
+			aggregation Agg {
+				Rel1
+				Rel2
+			}
+		''';
+		assertEquals(expected, format(source));
+	}
+	
 	
 	def private String format(String text) {
 		text.parse.serialize(SaveOptions.newBuilder.format().getOptions())

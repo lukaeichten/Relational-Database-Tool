@@ -4,7 +4,7 @@ import { RenderingContext, svg, RectangularNodeView, SEdge, PolylineEdgeView, //
          SPort, SGraphView, IViewArgs, Hoverable, Selectable, DiamondNodeView, Diamond, SNode, PreRenderedView } from 'sprotty';
 import { injectable} from 'inversify';
 import { toDegrees, Point } from 'sprotty-protocol';
-import { EntityNode, ERModel, NotationEdge, PopupButton, RelationshipNode } from "./model";
+import { AggregationNode, EntityNode, ERModel, NotationEdge, PopupButton, RelationshipNode } from "./model";
 import { DiagramTypes, RelationshipTypes, UITypes } from "./utils";
 
 
@@ -72,6 +72,26 @@ export class RelationshipNodeView extends DiamondNodeView {
             <polygon class-sprotty-node={node instanceof SNode} class-sprotty-port={node instanceof SPort}
                   class-mouseover={node.hoverFeedback} class-selected={node.selected}
                   points={points} />
+            {context.renderChildren(node)}
+        </g>;
+    }
+}
+
+/**
+ * Aggregation: a rectangle with the name in the top-left corner.
+ * The nested entities, relationships and edges are rendered inside it.
+ */
+@injectable()
+export class AggregationNodeView extends RectangularNodeView {
+    override render(node: Readonly<AggregationNode>, context: RenderingContext): VNode | undefined {
+        if (!this.isVisible(node, context)) {
+            return undefined;
+        }
+        return <g>
+            <rect class-sprotty-node={true} class-aggregation={true} class-mouseover={node.hoverFeedback} class-selected={node.selected}
+                x="0" y="0" width={Math.max(node.size.width, 0)} height={Math.max(node.size.height, 0)}>
+            </rect>
+            <text class-aggregation-title={true} x="12" y="24">{node.name}</text>
             {context.renderChildren(node)}
         </g>;
     }

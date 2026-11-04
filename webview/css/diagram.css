@@ -41,6 +41,17 @@ text {
     fill: var(--vscode-list-hoverBackground);*/
 }
 
+.sprotty-node.aggregation {
+    fill: var(--vscode-editor-background);
+    fill-opacity: 0.4;
+    stroke-width: 2;
+}
+
+.aggregation-title {
+    font-family: monospace;
+    fill: var(--vscode-editor-foreground);
+}
+
 .relationship > .sprotty-node {
     fill: white;
 }
