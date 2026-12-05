@@ -142,6 +142,22 @@ Online comparaisons:
 
 > Limitations: Generated SQL code does not contain all constraint implementations. Logical layer is missing.
 
+### DB-MAIN
+
+[Reasearchportal (UNamur)](https://researchportal.unamur.be/fr/projects/database-application-engineering/)
+
+[Project Website](https://www.db-main.eu/)
+
+- Inheritance is possible
+- Attributes do not use the same display strategy as seen in INFO0009
+- It is possible to add comments to attributes, relationships, entities, and cardinalities which makes it possible to track the decision making.
+- Attribute composition is possible.
+- Given the attributes `a` and `b` of the same entity, it is possible to define that `a` or `b` is mandatory/not null and at least one of them must be given.
+
+> Limitations: Not open sourced
+
+> Note: The found information is based on the tutorial on the program's homepage.
+
 ## Comparative table
 
 | **Name** | **Open Source** | **Conceptual layer** | **Logical layer** | **Physical layer** | **Input Style** | **Export** | **Collaboration** |  **Distribution** | **License** | **Purpose** | **Engineering direction** | **Cardinality coefficients** | **Functional Dependencies** | **Decision Tracing** |
@@ -160,6 +176,7 @@ Online comparaisons:
 | [**Vertabelo/Redgate Data Modeler**](#vertabeloredgate-data-modeler) | ❌ | ? | ? | ? | Graphical, ? | ? | Cloud based | Web | *Proprietary* | Design | ? | ? | ❌ | ❌ |
 | [**Creately**](#creately) | ❌ | ✅ | ❌ | ❌ | Graphical | ? | Cloud based | Web | *Proprietary* | Design | ? | ? | ❌ | ❌ |
 | [**bigER**](#biger) | ✅ | ✅ | ✗ | ✓ | Graphical, DSL | SQL, `.erd` file | Possible with VCS | VS Code Extension | MIT | Design, modeling | Forwards, reverse | ✅ | ❌ | ✗ |
+| [**DB-MAIN**](#db-main) | ❌ | ✅ | ✓ | ❌ | Graphical | .lun | ❌ | App | *Proprietary* | Educational | Forward | ✅ | ❌ | ✓ |
 
 - `✅` indicates that the criteria is fully met.
 - `✓` indicates that the criteria is mostly met (check the notes for more information).
