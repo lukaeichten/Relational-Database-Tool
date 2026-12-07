@@ -5,3 +5,12 @@ Current Entity-Relationship Diagramming (ERD) tools often blur the lines between
 > This text was copied from [chrdebru.github.i0](https://chrdebru.github.io/thesistopics/).
 
 > This repository contains the work of my Master's Thesis. It is very unlikely that any pull requests or issues are answered until my graduation. If you think that something would increase the value and success of my thesis, please feel free to start a discussion.
+
+## Repository Overview
+
+```
+rdml                # the Relational Database Modeling Language related files
+research            # documents and research artifacts
+LICENSE             # MIT license file
+README.md           # this file
+```
