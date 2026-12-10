@@ -710,7 +710,7 @@ relationship 'Supervision' {
 }
 ```
 
-❌ SCO-03 & SCO-04: the attribute `'Supervision'` conflicts with the relationship `'Supervision'` and the rolw `'Employee'` shadows with the entity `'Employee'`.
+❌ SCO-03 & SCO-04: the attribute `'Supervision'` conflicts with the relationship `'Supervision'` and the role `'Employee'` shadows with the entity `'Employee'`.
 ```rdml
 entity 'Employee' {
     attribute 'name';
