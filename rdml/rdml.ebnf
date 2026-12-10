@@ -1,0 +1,240 @@
+(*
+  RDML grammar, version 0.1 (draft), conceptual layer only.
+
+  Source of truth: language specification (language_specification.md).
+  If this grammar and the specification disagree, the specification wins
+  and this file is fixed.
+
+  Notation: ISO/IEC 14977 EBNF.
+    a = ... ;      definition
+    a , b          concatenation
+    a | b          alternative
+    [ a ]          optional
+    { a }          zero or more
+    a - b          a, except what b matches
+    ? text ?       special sequence (a character set described in words)
+
+  Design principle: constraints that the specification gives a rule ID
+  (ENT 01, REL 03, HDR 01, ID 01, STR 01, CARD 01, ...) are diagnostics, not
+  syntax errors. The grammar accepts the input that these rules reject, so
+  that the language server can report the precise rule.
+
+  Places where the grammar takes a decision that the specification does not
+  state are marked "GAP n". Each one has to be settled in the specification.
+*)
+
+
+(* ======================================================================
+   1 Syntactic grammar
+
+   Between any two tokens of the syntactic grammar, any amount of trivia
+   (whitespace and comments, section 2.6) may appear. Remarks are tokens,
+   not trivia: they may only appear where the grammar lists them.
+   ====================================================================== *)
+
+(* Section 4. LEX 03: a byte order mark is accepted so that the rule can
+   report it. *)
+input = [ byte_order_mark ] , { trivia } , file ;
+
+(* Section 4. Header blocks are accepted anywhere at the top level and more
+   than once, so that HDR 01 (repeated) and HDR 02 (after a declaration) can
+   be reported. This also accepts settings before metadata (open TODO in
+   section 4). A remark is accepted wherever a declaration may appear;
+   REM 01 rejects a remark that is not followed by a declaration in the
+   same block.
+   GAP 1: an empty file is accepted.
+   GAP 2: whether a remark directly before a header block violates REM 01. *)
+file = { top_level_item } ;
+top_level_item = header_block | remark | declaration ;
+
+
+(* ---------- 1.1 Header (section 4) ---------- *)
+
+(* GAP 3: header blocks inside an aggregate are a syntax error.
+   GAP 4: remarks inside header blocks are a syntax error.
+   GAP 5: empty metadata and settings blocks are accepted. *)
+header_block = metadata | settings ;
+
+(* Section 4.1. HDR 03 (duplicate key) is a rule. *)
+metadata = "#metadata" , "{" , { metadata_entry } , "}" ;
+metadata_entry = string , "=" , metadata_value , ";" ;
+metadata_value = string | string_list ;
+
+(* Section 4.1: an empty list is allowed; no trailing comma; no nested
+   lists. *)
+string_list = "[" , [ string , { "," , string } ] , "]" ;
+
+(* Section 4.2. The key is any word so that SET 01 (unknown key) can be
+   reported. SET 02 and SET 03 are rules as well.
+   GAP 6: the value is always a string (section 4.2 only shows strings). *)
+settings = "#settings" , "{" , { setting } , "}" ;
+setting = setting_key , "=" , string , ";" ;
+setting_key = word ;
+
+
+(* ---------- 1.2 Declarations (section 6) ---------- *)
+
+declaration = aggregate | entity | relationship ;
+
+(* Section 6.4. An aggregate contains entities and relationships only, so
+   aggregates cannot be nested.
+   GAP 7: an empty aggregate is accepted; the specification has no rule. *)
+aggregate = "aggregate" , identifier , "{" , { aggregate_item } , "}" ;
+aggregate_item = remark | entity | relationship ;
+
+(* Section 6.1. An empty block is accepted; ENT 01 rejects it.
+   No semicolon follows the closing brace. *)
+entity = "entity" , identifier , "{" , { entity_item } , "}" ;
+entity_item = remark | attribute ;
+
+(* Section 6.2. ATT 01 is a rule. *)
+attribute = "attribute" , identifier , ";" ;
+
+(* Section 6.3. No semicolon follows the closing brace.
+   GAP 8: "There must be at least two participants" (section 6.3) has no
+   rule ID. The grammar accepts any number of participants, following the
+   pattern of ENT 01; a rule (e.g. REL 04) has to be added to section 6.3
+   and Appendix A. *)
+relationship = "relationship" , identifier , "{" , { relationship_item } , "}" ;
+relationship_item = remark | participant ;
+
+(* Section 6.3. The role is optional in the grammar so that REL 03 can be
+   reported. REL 01 and REL 02 are rules. *)
+participant = reference , cardinality , [ identifier ] , ";" ;
+
+(* Section 7. An unqualified name, or an aggregate name and a declaration
+   name. Aggregates do not nest, so a participant needs at most two parts.
+   GAP 9: trivia (whitespace, comments) around the dot is accepted. *)
+reference = identifier , [ "." , identifier ] ;
+
+
+(* ======================================================================
+   2 Lexical grammar
+
+   The input is split into tokens by longest match: at each position the
+   longest token (or trivia) that matches is taken. In particular three
+   slashes always start a line remark and never a line comment (section
+   3.5).
+
+   GAP 10: whitespace between tokens is optional, except where two tokens
+   would otherwise merge (e.g. a keyword followed by a word). For example
+   entity'A'{attribute'x';} is accepted. Section 3.2 says that whitespace
+   separates tokens, but not whether it is required.
+   ====================================================================== *)
+
+(* The tokens of the syntactic grammar. Trivia separates them. *)
+token = keyword | directive | word | identifier | string | cardinality
+      | remark | punctuation ;
+
+any_char =? any Unicode scalar value ? ;
+line_feed = ? U+000A ? ;
+carriage_return = ? U+000D ? ;
+tab = ? U+0009 ? ;
+space = ? U+0020 ? ;
+byte_order_mark = ? U+FEFF ? ;
+
+letter = "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K"
+       | "L" | "M" | "N" | "O" | "P" | "Q" | "R" | "S" | "T" | "U" | "V"
+       | "W" | "X" | "Y" | "Z"
+       | "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k"
+       | "l" | "m" | "n" | "o" | "p" | "q" | "r" | "s" | "t" | "u" | "v"
+       | "w" | "x" | "y" | "z" ;
+non_zero_digit = "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
+digit = "0" | non_zero_digit ;
+
+
+(* ---------- 2.1 Keywords and words (sections 3.8 and 3.10) ---------- *)
+
+(* GAP 11: keywords are case sensitive and lowercase ('Entity' is not a
+   keyword). The specification states case sensitivity for identifiers
+   only. *)
+keyword = "aggregate" | "entity" | "attribute" | "relationship" ;
+
+(* Section 3.10: no whitespace between the octothorpe and the keyword.
+   GAP 12: an unknown directive (e.g. #foo) is a syntax error. *)
+directive = "#metadata" | "#settings" ;
+
+(* A bare word. Keywords are words with a fixed spelling; in a setting key
+   position every word, keywords and reserved words included, is accepted
+   and checked by SET 01.
+   GAP 13: the lexical form of setting keys is not specified. *)
+word = letter , { letter | digit | "_" } ;
+
+
+(* ---------- 2.2 Quoted identifiers (section 3.6) ---------- *)
+
+(* Any characters between apostrophes. ID 01 to ID 05 are rules, so
+   ' Entity A', 'Année' and '' are tokens that the rules reject. The
+   apostrophe cannot be escaped: 'O''Brien' is two adjacent identifiers,
+   which no production accepts, hence a syntax error.
+   GAP 14: a line feed ends the token (an unterminated identifier is a
+           syntax error on its own line instead of swallowing the file).
+   GAP 15: a tab inside an identifier violates both LEX 02 (warning, tab
+           outside a string literal) and ID 02 (error). *)
+identifier = "'" , { any_char - ( "'" | line_feed ) } , "'" ;
+
+
+(* ---------- 2.3 String literals (section 3.7) ---------- *)
+
+(* A backslash followed by any character is accepted so that STR 01 can
+   report unknown escapes; only \" and \\ are valid. A tab is accepted so
+   that STR 02 can report it.
+   GAP 16: a backslash directly before a line feed is a syntax error
+           (unterminated string), not STR 01. *)
+string = '"' , { string_char | escape } , '"' ;
+string_char = any_char - ( '"' | "\" | line_feed ) ;
+escape = "\" , ( any_char - line_feed ) ;
+
+
+(* ---------- 2.4 Cardinalities (section 3.9) ---------- *)
+
+(* One token: no whitespace inside. CARD 01 and CARD 02 are rules, so 0:0
+   and 2:1 are accepted here. N:1, 0:M and 01:N match no token.
+   GAP 17: whitespace around the colon (0 : N) is a syntax error. *)
+cardinality = integer , ":" , ( integer | "N" ) ;
+integer = "0" | non_zero_digit , { digit } ;
+
+
+(* ---------- 2.5 Remarks (section 3.4) ---------- *)
+
+(* Remarks are tokens of the syntactic grammar. Joining consecutive line
+   remarks into one remark and building the remark text (sections 3.4.1
+   and 3.4.2) are not part of the grammar.
+   GAP 18: a remark between the tokens of a declaration (e.g. between the
+           keyword entity and its identifier) is a syntax error.
+   GAP 19: a line remark or line comment may end at the end of the file
+           instead of a line feed. *)
+remark = line_remark | block_remark ;
+line_remark = "///" , { any_char - line_feed } ;
+
+(* Ends at the first closing delimiter; no nesting (section 3.5). *)
+block_remark = "/#" , block_remark_text , "#/" ;
+block_remark_text = { any_char } - ( { any_char } , "#/" , { any_char } ) ;
+
+
+(* ---------- 2.6 Trivia: whitespace and comments (sections 3.2, 3.3) ---- *)
+
+trivia = whitespace | comment ;
+
+(* A tab is accepted and reported by LEX 02. A carriage return is accepted
+   so that parsing continues; LEX 01 reports every carriage return in the
+   file, including those inside identifiers, strings and comments. *)
+whitespace = ( space | line_feed | tab | carriage_return ) ,
+             { space | line_feed | tab | carriage_return } ;
+
+comment = line_comment | block_comment ;
+
+(* Two slashes not followed by a third: that would be a line remark
+   (section 3.5). *)
+line_comment = "//" , [ any_char - ( "/" | line_feed ) , { any_char - line_feed } ] ;
+
+(* Ends at the first closing delimiter; no nesting (section 3.5). *)
+block_comment = "/*" , block_comment_text , "*/" ;
+block_comment_text = { any_char } - ( { any_char } , "*/" , { any_char } ) ;
+
+
+(* ---------- 2.7 Punctuation (section 3.11) ---------- *)
+
+(* The colon only occurs inside a cardinality and the octothorpe only
+   inside a directive, so neither is a token of its own. *)
+punctuation = "{" | "}" | ";" | "." | "=" | "[" | "]" | "," ;

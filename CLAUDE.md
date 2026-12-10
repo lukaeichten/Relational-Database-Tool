@@ -10,12 +10,12 @@ The chosen technology is a **VS Code extension with a language server** around a
 
 ## Current state
 
-There is no code, build system or test suite yet. `extension/`, `docs/` and `.vscode/` are empty placeholders (the `extension-scaffold` branch is where the extension is meant to be set up). `rdml/rdml.ebnf` is empty. When you add the scaffold, update this file with the build, lint and test commands.
+There is no code, build system or test suite yet. `extension/`, `docs/` and `.vscode/` are empty placeholders (the `extension-scaffold` branch is where the extension is meant to be set up). `rdml/rdml.ebnf` covers the conceptual layer only, in ISO/IEC 14977 notation (the editor's EBNF extension lints it); spec gaps it had to decide are marked `GAP n`. When you add the scaffold, update this file with the build, lint and test commands.
 
 ## Layout
 
 - `rdml/language-specification.md`: the normative RDML spec (v0.1 draft). **This is the source of truth.**
-- `rdml/rdml.ebnf`: grammar; it must agree with the spec, including every marked example.
+- `rdml/rdml.ebnf`: grammar (ISO/IEC 14977 EBNF); it must agree with the spec, including every marked example.
 - `rdml/README.md`: TODO list of conceptual constructs not yet specified (weak entities, keys, attribute kinds, relationship attributes, specialisation, ...).
 - `research/`: thesis research notes (tool comparison, three-phase design notes).
 
