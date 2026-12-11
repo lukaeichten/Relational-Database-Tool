@@ -2,20 +2,66 @@
   "name": "relational-database-modelling-tool",
   "displayName": "Relational Database Modelling Tool",
   "description": "A tool to support the relational database design process",
+  "publisher": "lukaeichten",
+  "author": {
+    "name": "Luka Eichten"
+  },
+  "license": "MIT",
+  "keywords": [
+    "database",
+    "database modelling",
+    "ERD",
+    "entity-relationship",
+    "modelling tool",
+    "DSL"
+  ],
+  "preview": true,
+  "pricing": "Free",
+  "bugs": {
+    "url": "https://github.com/lukaeichten/Relational-Database-Tool/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lukaeichten/Relational-Database-Tool.git"
+  },
+  "homepage": "https://github.com/lukaeichten/Relational-Database-Tool",
   "version": "0.0.1",
   "engines": {
     "vscode": "^1.146.0"
   },
   "categories": [
-    "Other"
+    "Programming Languages",
+    "Visualization",
+    "Education"
   ],
   "activationEvents": [],
   "main": "./dist/extension.js",
   "contributes": {
+    "languages": [
+      {
+        "id": "rdml",
+        "extensions": [
+          "rdml"
+        ],
+        "aliases": [
+          "Relational Database Modelling Language",
+          "RDML",
+          "rdml"
+        ]
+      }
+    ],
+    "grammars": [
+      {
+        "language": "rdml",
+        "scopeName": "source.rdml",
+        "path": "./syntaxes/rdml.tmLanguage.json"
+      }
+    ],
     "commands": [
       {
-        "command": "relational-database-modelling-tool.helloWorld",
-        "title": "Hello World"
+        "command": "rdmt.conceptual.open",
+        "title": "Open conceptual ERD",
+        "category": "rdmt"
       }
     ]
   },
