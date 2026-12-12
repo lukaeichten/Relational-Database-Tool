@@ -1,0 +1,18 @@
+#settings {
+    dialect = "postgresql";
+    case = "pascal";
+    normalisation = "bcnf";
+}
+
+entity 'Employee' {
+    attribute 'name';
+    attribute 'date of birth';
+    attribute 'salary';
+}
+
+relationship 'Supervision' {
+    /// 0 to 1 because the company manager cannot have a supervisor
+    'Employee' 0:1 'is supervised by';
+    /// 0 to N because a new employee may not supervise anyone
+    'Employee' 0:N 'supervises';
+}

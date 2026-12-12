@@ -1,0 +1,20 @@
+#settings {
+    dialect = "postgresql";
+    case = "pascal";
+    normalisation = "bcnf";
+}
+
+entity 'First Entity' {
+    attribute 'attribute A';
+    attribute 'attribute B';
+}
+
+entity 'Second Entity' {
+    attribute 'attribute 1';
+    attribute 'attribute 2';
+}
+
+relationship 'Relationship' {
+    'First Entity' 0:N 'first';
+    'Second Entity' 1:1 'second';
+}
