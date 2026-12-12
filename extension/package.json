@@ -41,7 +41,7 @@
       {
         "id": "rdml",
         "extensions": [
-          "rdml"
+          ".rdml"
         ],
         "aliases": [
           "Relational Database Modelling Language",
@@ -61,7 +61,29 @@
       {
         "command": "rdmt.conceptual.open",
         "title": "Open conceptual ERD",
-        "category": "rdmt"
+        "category": "RDMT"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "rdmt.conceptual.open",
+          "when": "editorLangId == rdml",
+          "icon": "$(type-hierarchy-super)",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": [
+      {
+        "title": "RDMT",
+        "properties": {
+          "rdmt.server.javaHome": {
+            "type": "string",
+            "default": false,
+            "description": "Specify your Java runtime, defaults to JAVA_HOME"
+          }
+        }
       }
     ]
   },
@@ -77,20 +99,24 @@
     "test": "vscode-test"
   },
   "devDependencies": {
-    "@types/vscode": "^1.146.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "24.x",
-    "typescript-eslint": "^8.61.1",
-    "eslint": "^10.5.0",
-    "typescript": "^6.0.3",
-    "ts-loader": "^9.6.2",
-    "webpack": "^5.107.2",
-    "webpack-cli": "^7.0.3",
+    "@types/vscode": "^1.146.0",
     "@vscode/test-cli": "^0.0.15",
-    "@vscode/test-electron": "^3.0.0"
+    "@vscode/test-electron": "^3.0.0",
+    "eslint": "^10.5.0",
+    "ts-loader": "^9.6.2",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.61.1",
+    "webpack": "^5.107.2",
+    "webpack-cli": "^7.0.3"
   },
   "overrides": {
     "diff": "^8.0.4",
     "serialize-javascript": "^7.0.6"
+  },
+  "dependencies": {
+    "sprotty-vscode": "1.1",
+    "vscode-languageclient": "^9.0.1"
   }
 }
