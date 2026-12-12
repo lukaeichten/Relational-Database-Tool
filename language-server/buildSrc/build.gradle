@@ -1,0 +1,4 @@
+plugins {
+    // All .gradle files in src/main/groovy are applied as plugins by their file name.
+    id 'groovy-gradle-plugin'
+}

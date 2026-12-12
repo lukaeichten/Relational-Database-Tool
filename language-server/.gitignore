@@ -41,3 +41,8 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+
+### Xtext (recreated from the grammar by generateXtextLanguage) ###
+**/src/main/xtext-gen/
+**/src/test/xtext-gen/
+**/model/generated/

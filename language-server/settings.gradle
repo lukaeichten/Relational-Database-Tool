@@ -1,1 +1,16 @@
-rootProject.name = 'rdml'
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+    }
+}
+
+plugins {
+    // Downloads the Java toolchain declared in the convention plugin when it is not installed.
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+rootProject.name = 'rdml-language-server'
+
+// Xtext's standard project layout: the language itself, and the IDE/LSP layer on top of it.
+include 'io.github.lukaeichten.rdml'
+include 'io.github.lukaeichten.rdml.ide'

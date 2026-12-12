@@ -1,0 +1,40 @@
+// Build settings shared by every RDML subproject
+// Applied with `plugins { id 'rdml.java-conventions' }`; replaces a `subprojects {}` block in the root build
+
+plugins {
+    id 'java'
+}
+
+group = 'io.github.lukaeichten'
+version = '0.1.0-SNAPSHOT'
+
+java {
+    toolchain {
+        // Xtext 2.36 needs Java >= 17, Java 21 is a recent LTS Java version tested with Xtext
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+}
+
+// xtext-gen = generated code by Xtext
+sourceSets {
+    main {
+        java.srcDir 'src/main/xtext-gen'
+        resources.srcDir 'src/main/xtext-gen'
+    }
+    test {
+        java.srcDir 'src/test/xtext-gen'
+        resources.srcDir 'src/test/xtext-gen'
+    }
+}

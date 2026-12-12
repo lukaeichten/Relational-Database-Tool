@@ -1,0 +1,65 @@
+// The RDML language: grammar, parser, metamodel, linking, and validation.
+// No LSP, Sprotty or ELK dependencies
+
+plugins {
+    id 'rdml.java-conventions'
+    id 'java-library'
+}
+
+description = 'RDML language infrastructure (runtime)'
+
+configurations {
+    // Classpath of the MWE2 workflow that generates the parser and the metamodel from the grammar
+    mwe2
+}
+
+dependencies {
+    api platform(libs.xtext.bom)
+    api libs.xtext.runtime
+
+    testImplementation libs.xtext.testing
+    testImplementation platform(libs.junit.bom)
+    testImplementation libs.junit.jupiter
+    testRuntimeOnly libs.junit.platform.launcher
+
+    mwe2 platform(libs.xtext.bom)
+    mwe2 libs.mwe2.launch
+    // MWE2 needs common.types
+    mwe2 libs.xtext.common.types
+    mwe2 libs.xtext.generator
+    mwe2 libs.xtext.antlr.generator
+}
+
+def workflowFile = 'src/main/java/io/github/lukaeichten/rdml/GenerateRdml.mwe2'
+def grammarFile = 'src/main/java/io/github/lukaeichten/rdml/Rdml.xtext'
+def ideProjectDir = rootProject.layout.projectDirectory.dir('io.github.lukaeichten.rdml.ide')
+
+// Run Xtext generator
+//
+// Writes into this project and into the ide project (GenerateRdml.mwe2) -> the ide project's compileJava depends on
+// this task.
+//
+// Stubs for hand-written code (RdmlRuntimeModule, RdmlValidator, ...) are created if they don't exist in src/main/java
+// and never overwritten.
+// Everything under xtext-gen and model/generated is recreated on every run.
+def generateXtextLanguage = tasks.register('generateXtextLanguage', JavaExec) {
+    group = 'build'
+    description = 'Generates the RDML parser, metamodel and IDE infrastructure from the Xtext grammar.'
+    mainClass = 'org.eclipse.emf.mwe2.launch.runtime.Mwe2Launcher'
+    // Load grammar from classpath (classpath:/io/github/lukaeichten/rdml/Rdml.xtext).
+    classpath = configurations.mwe2 + files('src/main/java')
+    inputs.files(workflowFile, grammarFile)
+    outputs.dirs(
+        'src/main/xtext-gen', 'src/test/xtext-gen', 'model/generated',
+        ideProjectDir.dir('src/main/xtext-gen'))
+    args workflowFile, '-p', "rootPath=${rootProject.projectDir}"
+}
+
+tasks.named('compileJava') { dependsOn generateXtextLanguage }
+tasks.named('compileTestJava') { dependsOn generateXtextLanguage }
+tasks.named('processResources') { dependsOn generateXtextLanguage }
+tasks.named('processTestResources') { dependsOn generateXtextLanguage }
+
+tasks.named('clean', Delete) {
+    delete 'src/main/xtext-gen', 'src/test/xtext-gen', 'model/generated'
+}

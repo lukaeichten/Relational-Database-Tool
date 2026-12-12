@@ -1,0 +1,28 @@
+# All versions shared by all subprojects in one common place
+
+[versions]
+# Xtext 2.36, Sprotty server 1.2.0, ELK 0.10.0 are compatible with each other; other versions don't work
+# IMPORTANT: Only upgrade Xtext together with Sprotty!
+xtext = "2.36.0"
+sprotty = "1.2.0"
+elk = "0.10.0"
+junit = "6.1.3"
+
+[libraries]
+# Xtext requires and sets specific dependency versions
+xtext-bom = { module = "org.eclipse.xtext:xtext-dev-bom", version.ref = "xtext" }
+xtext-runtime = { module = "org.eclipse.xtext:org.eclipse.xtext", version.ref = "xtext" }
+xtext-ide = { module = "org.eclipse.xtext:org.eclipse.xtext.ide", version.ref = "xtext" }
+xtext-testing = { module = "org.eclipse.xtext:org.eclipse.xtext.testing", version.ref = "xtext" }
+xtext-generator = { module = "org.eclipse.xtext:org.eclipse.xtext.xtext.generator", version.ref = "xtext" }
+xtext-antlr-generator = { module = "org.eclipse.xtext:xtext-antlr-generator" }
+xtext-common-types = { module = "org.eclipse.xtext:org.eclipse.xtext.common.types", version.ref = "xtext" }
+mwe2-launch = { module = "org.eclipse.emf:org.eclipse.emf.mwe2.launch" }
+
+sprotty-xtext = { module = "org.eclipse.sprotty:org.eclipse.sprotty.xtext", version.ref = "sprotty" }
+sprotty-layout = { module = "org.eclipse.sprotty:org.eclipse.sprotty.layout", version.ref = "sprotty" }
+elk-layered = { module = "org.eclipse.elk:org.eclipse.elk.alg.layered", version.ref = "elk" }
+
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }

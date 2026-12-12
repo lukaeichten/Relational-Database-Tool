@@ -1,0 +1,62 @@
+// PLACEHOLDER GRAMMAR, to be replaced by a grammar written from the RDML specification.
+//
+// It covers just enough RDML (#settings, entity, attribute, relationship, participant)
+// to parse the files in rdml/examples and to show how the toolchain works:
+//   - names and references use RDML's quoted identifiers ('Employee');
+//   - a participant is a cross-reference to an entity, so an unknown entity name
+//     is reported as a linking error by the language server;
+//   - `///` remarks are treated like comments (the real grammar makes them tokens).
+// Not implemented: no aggregates, no #metadata, no qualified references, names keep their quotes.
+grammar io.github.lukaeichten.rdml.Rdml hidden(WS, ML_COMMENT, SL_COMMENT)
+
+import "http://www.eclipse.org/emf/2002/Ecore" as ecore
+
+generate rdml "https://github.com/lukaeichten/Relational-Database-Tool/rdml"
+
+Model:
+	(settings+=Settings | declarations+=Declaration)*;
+
+Settings:
+	'#settings' '{' entries+=Setting* '}';
+
+Setting:
+	key=WORD '=' value=STRING ';';
+
+Declaration:
+	Entity | Relationship;
+
+Entity:
+	'entity' name=IDENTIFIER '{' attributes+=Attribute* '}';
+
+Attribute:
+	'attribute' name=IDENTIFIER ';';
+
+Relationship:
+	'relationship' name=IDENTIFIER '{' participants+=Participant* '}';
+
+Participant:
+	entity=[Entity|IDENTIFIER] cardinality=CARDINALITY role=IDENTIFIER? ';';
+
+terminal IDENTIFIER:
+	"'" !("'" | '\n')* "'";
+
+terminal STRING returns ecore::EString:
+	'"' ('\\' . | !('\\' | '"' | '\n'))* '"';
+
+terminal CARDINALITY:
+	INTEGER ':' (INTEGER | 'N');
+
+terminal fragment INTEGER:
+	'0' | '1'..'9' ('0'..'9')*;
+
+terminal WORD:
+	('a'..'z' | 'A'..'Z') ('a'..'z' | 'A'..'Z' | '0'..'9' | '_')*;
+
+terminal ML_COMMENT:
+	'/*' -> '*/';
+
+terminal SL_COMMENT:
+	'//' !('\n' | '\r')* ('\r'? '\n')?;
+
+terminal WS:
+	(' ' | '\t' | '\r' | '\n')+;
