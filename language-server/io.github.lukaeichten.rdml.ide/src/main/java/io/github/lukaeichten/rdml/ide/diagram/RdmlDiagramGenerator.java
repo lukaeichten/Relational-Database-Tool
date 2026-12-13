@@ -1,39 +1,49 @@
 package io.github.lukaeichten.rdml.ide.diagram;
 
-import java.util.ArrayList;
-import org.eclipse.sprotty.SGraph;
+import com.google.inject.Inject;
+import io.github.lukaeichten.rdml.ide.diagram.conceptual.ConceptualDiagramGenerator;
+import org.eclipse.sprotty.DiagramOptions;
 import org.eclipse.sprotty.SModelRoot;
 import org.eclipse.sprotty.xtext.IDiagramGenerator;
 
+import java.util.Map;
+
 /**
- * PLACEHOLDER: turns an RDML model into a Sprotty diagram
+ * Chooses the generator for the diagram type the client requested and delegates to it.
  *
- * <p>It exists because Guice checks every binding when the language server starts: without an
- * {@link IDiagramGenerator} binding the whole server, not only the diagram, fails to start.
- * Replace the body of {@link #generate(Context)} with the real mapping. To support several views,
- * choose the mapping from the diagram type of the requesting server (see {@link RdmlDiagramTypes}).
+ * <p>Sprotty injects a single {@link IDiagramGenerator} into every diagram server, whatever its
+ * diagram type, so the choice of view has to happen here. Each view has its own generator class;
+ * to add a view, add its type to {@link RdmlDiagramType} and its generator to the map below.
  */
-// TODO: currently always an empty graph
 public class RdmlDiagramGenerator implements IDiagramGenerator {
 
-	/**
-	 * Sprotty model type of the diagram root; the webview must register a view for it.
-	 */
-	private static final String GRAPH_TYPE = "graph";
+    private final Map<String, IDiagramGenerator> generatorsByDiagramType;
 
-	/**
-	 * Generates the diagram for the RDML file in {@code context}.
-	 *
-	 * @param context the parsed resource, the diagram state and helpers for IDs, tracing and issues
-	 * @return an empty graph
-	 */
-	// TODO: update later when RDML spec advances
-	@Override
-	public SModelRoot generate(Context context) {
-		SGraph graph = new SGraph();
-		graph.setType(GRAPH_TYPE);
-		graph.setId(GRAPH_TYPE);
-		graph.setChildren(new ArrayList<>());
-		return graph;
-	}
+    /**
+     * Creates the dispatcher with one generator per diagram type.
+     *
+     * @param conceptual generator for {@link RdmlDiagramType#CONCEPTUAL}
+     */
+    @Inject
+    public RdmlDiagramGenerator(ConceptualDiagramGenerator conceptual) {
+        generatorsByDiagramType = Map.of(RdmlDiagramType.CONCEPTUAL.getType(), conceptual);
+    }
+
+    /**
+     * Generates the diagram for the diagram type in the client's request options.
+     *
+     * @param context the parsed resource, the diagram state and helpers for IDs, tracing and issues
+     * @return the root of the generated diagram
+     * @throws IllegalArgumentException if the diagram type is missing or unknown
+     */
+    @Override
+    public SModelRoot generate(Context context) {
+        String diagramType = context.getState().getOptions().get(DiagramOptions.OPTION_DIAGRAM_TYPE);
+        IDiagramGenerator generator = generatorsByDiagramType.get(diagramType);
+        if (generator == null) {
+            // the client sends the diagram type with every model request, so this is a client bug
+            throw new IllegalArgumentException("Unknown diagram type: " + diagramType);
+        }
+        return generator.generate(context);
+    }
 }
