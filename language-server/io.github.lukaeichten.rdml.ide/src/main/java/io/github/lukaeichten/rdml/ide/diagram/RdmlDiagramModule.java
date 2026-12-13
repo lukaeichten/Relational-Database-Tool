@@ -16,23 +16,23 @@ import org.eclipse.sprotty.xtext.IDiagramServerFactory;
  */
 public class RdmlDiagramModule extends DefaultDiagramModule {
 
-	/**
-	 * Binds the factory that creates one diagram server per opened diagram.
-	 *
-	 * @return {@link RdmlDiagramServerFactory}
-	 */
-	@Override
-	public Class<? extends IDiagramServerFactory> bindIDiagramServerFactory() {
-		return RdmlDiagramServerFactory.class;
-	}
+    /**
+     * Binds the factory that creates one diagram server per opened diagram.
+     *
+     * @return {@link RdmlDiagramServerFactory}
+     */
+    @Override
+    public Class<? extends IDiagramServerFactory> bindIDiagramServerFactory() {
+        return RdmlDiagramServerFactory.class;
+    }
 
-	/**
-	 * Binds the generator that turns the parsed RDML model into a Sprotty graph. Not declared by
-	 * {@link DefaultDiagramModule}, but required: the server does not start without it.
-	 *
-	 * @return {@link RdmlDiagramGenerator}
-	 */
-	public Class<? extends IDiagramGenerator> bindIDiagramGenerator() {
-		return RdmlDiagramGenerator.class;
-	}
+    /**
+     * Binds the generator that turns the parsed RDML model into a Sprotty graph. Not declared by
+     * {@link DefaultDiagramModule}, but required: the server does not start without it.
+     *
+     * @return {@link RdmlDiagramGenerator}
+     */
+    public Class<? extends IDiagramGenerator> bindIDiagramGenerator() {
+        return RdmlDiagramGenerator.class;
+    }
 }

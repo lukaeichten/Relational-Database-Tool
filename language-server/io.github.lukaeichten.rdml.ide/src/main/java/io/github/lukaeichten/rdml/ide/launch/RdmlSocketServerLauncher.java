@@ -13,22 +13,22 @@ import org.eclipse.sprotty.xtext.launch.DiagramServerSocketLauncher;
  */
 public class RdmlSocketServerLauncher extends DiagramServerSocketLauncher {
 
-	/**
-	 * Starts the language server on a TCP socket.
-	 *
-	 * @param args optional {@code --port <n>}
-	 */
-	public static void main(String[] args) {
-		new RdmlSocketServerLauncher().run(args);
-	}
+    /**
+     * Starts the language server on a TCP socket.
+     *
+     * @param args optional {@code --port <n>}
+     */
+    public static void main(String[] args) {
+        new RdmlSocketServerLauncher().run(args);
+    }
 
-	/**
-	 * Creates the setup shared by all launchers.
-	 *
-	 * @return a new {@link RdmlLanguageServerSetup}
-	 */
-	@Override
-	public DiagramLanguageServerSetup createSetup() {
-		return new RdmlLanguageServerSetup();
-	}
+    /**
+     * Creates the setup shared by all launchers.
+     *
+     * @return a new {@link RdmlLanguageServerSetup}
+     */
+    @Override
+    public DiagramLanguageServerSetup createSetup() {
+        return new RdmlLanguageServerSetup();
+    }
 }

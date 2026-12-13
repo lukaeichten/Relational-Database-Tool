@@ -18,12 +18,12 @@ import org.eclipse.xtext.util.Modules2;
  */
 public class RdmlIdeSetup extends RdmlStandaloneSetup {
 
-	@Override
-	public Injector createInjector() {
-		return Guice.createInjector(Modules2.mixin(
-				new RdmlRuntimeModule(),
-				new RdmlIdeModule(),
-				new RdmlDiagramModule()));
-	}
+    @Override
+    public Injector createInjector() {
+        return Guice.createInjector(Modules2.mixin(
+                new RdmlRuntimeModule(),
+                new RdmlIdeModule(),
+                new RdmlDiagramModule()));
+    }
 
 }

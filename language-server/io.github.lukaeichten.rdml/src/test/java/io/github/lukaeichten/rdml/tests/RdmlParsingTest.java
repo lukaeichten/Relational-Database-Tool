@@ -23,46 +23,46 @@ import org.junit.jupiter.api.extension.ExtendWith;
 @InjectWith(RdmlInjectorProvider.class)
 public class RdmlParsingTest {
 
-	@Inject
-	private ParseHelper<Model> parseHelper;
+    @Inject
+    private ParseHelper<Model> parseHelper;
 
-	@Inject
-	private ValidationTestHelper validationHelper;
+    @Inject
+    private ValidationTestHelper validationHelper;
 
-	@Test
-	public void parsesSettingsEntitiesAndRelationships() throws Exception {
-		Model model = parseHelper.parse("""
-				#settings {
-				    dialect = "postgresql";
-				}
+    @Test
+    public void parsesSettingsEntitiesAndRelationships() throws Exception {
+        Model model = parseHelper.parse("""
+                #settings {
+                    dialect = "postgresql";
+                }
 
-				entity 'Employee' {
-				    attribute 'name';
-				}
+                entity 'Employee' {
+                    attribute 'name';
+                }
 
-				relationship 'Supervision' {
-				    /// a remark
-				    'Employee' 0:1 'is supervised by';
-				    'Employee' 0:N 'supervises';
-				}
-				""");
+                relationship 'Supervision' {
+                    /// a remark
+                    'Employee' 0:1 'is supervised by';
+                    'Employee' 0:N 'supervises';
+                }
+                """);
 
-		validationHelper.assertNoErrors(model);
-		Assertions.assertEquals(2, model.getDeclarations().size());
-	}
+        validationHelper.assertNoErrors(model);
+        Assertions.assertEquals(2, model.getDeclarations().size());
+    }
 
-	@Test
-	public void reportsParticipantReferringToUnknownEntity() throws Exception {
-		Model model = parseHelper.parse("""
-				entity 'Employee' {
-				    attribute 'name';
-				}
+    @Test
+    public void reportsParticipantReferringToUnknownEntity() throws Exception {
+        Model model = parseHelper.parse("""
+                entity 'Employee' {
+                    attribute 'name';
+                }
 
-				relationship 'Supervision' {
-				    'Manager' 0:1 'is supervised by';
-				}
-				""");
+                relationship 'Supervision' {
+                    'Manager' 0:1 'is supervised by';
+                }
+                """);
 
-		validationHelper.assertError(model, RdmlPackage.Literals.PARTICIPANT, Diagnostic.LINKING_DIAGNOSTIC);
-	}
+        validationHelper.assertError(model, RdmlPackage.Literals.PARTICIPANT, Diagnostic.LINKING_DIAGNOSTIC);
+    }
 }

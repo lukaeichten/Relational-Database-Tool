@@ -14,9 +14,9 @@ import org.eclipse.sprotty.xtext.launch.DiagramLanguageServerSetup;
  */
 public class RdmlLanguageServerSetup extends DiagramLanguageServerSetup {
 
-	/** Registers the ELK layered algorithm, used for automatic diagram layout. */
-	@Override
-	public void setupLanguages() {
-		ElkLayoutEngine.initialize(new LayeredMetaDataProvider());
-	}
+    /** Registers the ELK layered algorithm, used for automatic diagram layout. */
+    @Override
+    public void setupLanguages() {
+        ElkLayoutEngine.initialize(new LayeredMetaDataProvider());
+    }
 }

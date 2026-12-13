@@ -9,7 +9,7 @@ package io.github.lukaeichten.rdml;
  */
 public class RdmlStandaloneSetup extends RdmlStandaloneSetupGenerated {
 
-	public static void doSetup() {
-		new RdmlStandaloneSetup().createInjectorAndDoEMFRegistration();
-	}
+    public static void doSetup() {
+        new RdmlStandaloneSetup().createInjectorAndDoEMFRegistration();
+    }
 }
