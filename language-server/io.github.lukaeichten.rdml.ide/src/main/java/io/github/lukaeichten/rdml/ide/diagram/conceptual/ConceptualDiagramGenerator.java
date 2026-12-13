@@ -95,7 +95,8 @@ public class ConceptualDiagramGenerator implements IDiagramGenerator {
      * Generates the ER diagram for the RDML file in {@code context}.
      *
      * @param context the parsed resource, the diagram state and helpers for IDs, tracing and issues
-     * @return a graph with one node per entity or relationship; empty if the file has no model
+     * @return a graph with one node per named entity or relationship (declarations whose name is
+     * missing because of a syntax error are skipped); empty if the file has no model
      */
     @Override
     public SModelRoot generate(Context context) {
@@ -106,6 +107,9 @@ public class ConceptualDiagramGenerator implements IDiagramGenerator {
         }
         int index = 0;
         for (Declaration declaration : model.getDeclarations()) {
+            if (declaration.getName() == null) {
+                continue; // syntax error recovered by Xtext, which already reports it in the editor
+            }
             SNode node = switch (declaration) {
                 case Entity entity -> createEntityNode(entity, index++, context);
                 case Relationship relationship -> createRelationshipNode(relationship, index++, context);
