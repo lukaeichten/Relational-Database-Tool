@@ -11,11 +11,11 @@
             "request": "launch",
             "args": [
                 "--disable-extensions",
-                "${workspaceFolder}/../rdml/examples",
-                "--extensionDevelopmentPath=${workspaceFolder}"
+                "${workspaceFolder}/rdml/examples",
+                "--extensionDevelopmentPath=${workspaceFolder}/extension"
             ],
             "outFiles": [
-                "${workspaceFolder}/dist/**/*.js"
+                "${workspaceFolder}/extension/dist/**/*.js"
             ],
             "preLaunchTask": "${defaultBuildTask}"
         }

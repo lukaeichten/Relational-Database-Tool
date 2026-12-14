@@ -15,7 +15,8 @@
             "group": {
                 "kind": "build",
                 "isDefault": true
-            }
+            },
+            "path": "extension"
         },
         {
             "type": "npm",
@@ -26,15 +27,19 @@
                 "reveal": "never",
                 "group": "watchers"
             },
-            "group": "build"
+            "group": "build",
+            "path": "extension"
         },
         {
             "label": "tasks: watch-tests",
+            "script": "",
+            "type": "npm",
             "dependsOn": [
                 "npm: watch",
                 "npm: watch-tests"
             ],
-            "problemMatcher": []
+            "problemMatcher": [],
+            "path": "extension"
         }
     ]
 }

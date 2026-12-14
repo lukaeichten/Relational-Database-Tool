@@ -25,7 +25,7 @@ export function createConceptualDiagramContainer(clientId: string): Container {
         configureModelElement(context, 'node:relationship', DiamondNode, DiamondNodeView);
         configureModelElement(context, 'label:relationship-name', SLabelImpl, SLabelView);
         configureViewerOptions(context, {
-            needsClientLayout: true,  // vbox layout is used on the server side, so no layout is needed on the client side
+            needsClientLayout: true,  // vbox layout is used on the server side, so layout is needed on the client side
             baseDiv: clientId
         });
     });
