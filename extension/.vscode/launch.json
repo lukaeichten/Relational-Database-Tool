@@ -10,6 +10,8 @@
 			"type": "extensionHost",
 			"request": "launch",
 			"args": [
+				"--disable-extensions",
+                "${workspaceFolder}/../rdml/examples",
 				"--extensionDevelopmentPath=${workspaceFolder}"
 			],
 			"outFiles": [

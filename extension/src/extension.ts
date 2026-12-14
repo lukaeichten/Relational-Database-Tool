@@ -1,23 +1,21 @@
-// The module 'vscode' contains the VS Code extensibility API
-// Import the module and reference it with the alias vscode in your code below
 import * as vscode from 'vscode';
+import { LanguageClient } from 'vscode-languageclient/node';
+import { createLanguageClient } from './languageClient';
 
-// This method is called when your extension is activated
-// Your extension is activated the very first time the command is executed
-export function activate(context: vscode.ExtensionContext) {
-	console.log(`${context.extension.id} is now active!`);
+let client: LanguageClient | undefined;
 
-	// // The command has been defined in the package.json file
-	// // Now provide the implementation of the command with registerCommand
-	// // The commandId parameter must match the command field in package.json
-	// const disposable = vscode.commands.registerCommand('relational-database-modelling-tool.helloWorld', () => {
-	// 	// The code you place here will be executed every time your command is executed
-	// 	// Display a message box to the user
-	// 	vscode.window.showInformationMessage('Hello World from Relational Database Modelling Tool!');
-	// });
-
-	// context.subscriptions.push(disposable);
+/** 
+ * Starts the RDML language server when the first .rdml file is opened.
+ */
+export async function activate(context: vscode.ExtensionContext): Promise<void> {
+    client = createLanguageClient(context);
+    await client.start();
 }
 
-// This method is called when your extension is deactivated
-export function deactivate() {}
+/**
+ *  Stops the language server. 
+ */
+export async function deactivate(): Promise<void> {
+    await client?.stop();
+}
+

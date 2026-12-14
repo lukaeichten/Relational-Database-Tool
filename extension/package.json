@@ -34,7 +34,7 @@
     "Visualization",
     "Education"
   ],
-  "activationEvents": [],
+  "activationEvents": ["onLanguage:rdml"],
   "main": "./dist/extension.js",
   "contributes": {
     "languages": [
@@ -80,7 +80,7 @@
         "properties": {
           "rdmt.server.javaHome": {
             "type": "string",
-            "default": false,
+            "default": "",
             "description": "Specify your Java runtime, defaults to JAVA_HOME"
           }
         }
