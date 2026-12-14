@@ -1,0 +1,23 @@
+{
+	"compilerOptions": {
+		"target": "ES2022",
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		/* the webview runs in a browser, not in Node */
+		"lib": [
+			"ES2022",
+			"DOM"
+		],
+		"types": [],
+		"sourceMap": true,
+		"rootDir": "src",
+		"strict": true,
+		/* sprotty's dependency injection (inversify) relies on legacy decorators and their metadata */
+		"experimentalDecorators": true,
+		"emitDecoratorMetadata": true,
+		"skipLibCheck": true
+	},
+	"include": [
+		"src"
+	]
+}
