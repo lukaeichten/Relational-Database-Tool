@@ -1,0 +1,419 @@
+{
+    "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+    "name": "RDML",
+    "scopeName": "source.rdml",
+    "fileTypes": ["rdml"],
+    "comment": "Relational Database Modelling Language, v0.1 (conceptual layer). Follows rdml/language-specification.md and rdml/rdml.ebnf. Rule violations (ID-xx, CARD-xx, SET-xx, ...) are diagnostics of the language server and are not marked here; only lexical errors the parser rejects outright are scoped invalid.",
+    "patterns": [
+        { "include": "#trivia" },
+        { "include": "#directive-metadata" },
+        { "include": "#directive-settings" },
+        { "include": "#directive-unknown" },
+        { "include": "#aggregate" },
+        { "include": "#entity" },
+        { "include": "#relationship" },
+        { "include": "#common" }
+    ],
+    "repository": {
+        "trivia": {
+            "comment": "Remarks come first: by longest match, three slashes always start a line remark, never a line comment (spec 3.5).",
+            "patterns": [
+                { "include": "#line-remark" },
+                { "include": "#block-remark" },
+                { "include": "#line-comment" },
+                { "include": "#block-comment" }
+            ]
+        },
+        "line-remark": {
+            "match": "(///).*$",
+            "name": "comment.line.triple-slash.documentation.rdml",
+            "captures": {
+                "1": { "name": "punctuation.definition.comment.rdml" }
+            }
+        },
+        "block-remark": {
+            "begin": "/#",
+            "end": "#/",
+            "name": "comment.block.documentation.rdml",
+            "beginCaptures": {
+                "0": { "name": "punctuation.definition.comment.begin.rdml" }
+            },
+            "endCaptures": {
+                "0": { "name": "punctuation.definition.comment.end.rdml" }
+            }
+        },
+        "line-comment": {
+            "match": "(//)(?!/).*$",
+            "name": "comment.line.double-slash.rdml",
+            "captures": {
+                "1": { "name": "punctuation.definition.comment.rdml" }
+            }
+        },
+        "block-comment": {
+            "begin": "/\\*",
+            "end": "\\*/",
+            "name": "comment.block.rdml",
+            "beginCaptures": {
+                "0": { "name": "punctuation.definition.comment.begin.rdml" }
+            },
+            "endCaptures": {
+                "0": { "name": "punctuation.definition.comment.end.rdml" }
+            }
+        },
+
+        "directive-metadata": {
+            "begin": "(#)(metadata)\\b",
+            "end": "(?<=\\})|(?=#|\\b(?:aggregate|entity|relationship)\\b)",
+            "name": "meta.directive.metadata.rdml",
+            "beginCaptures": {
+                "0": { "name": "keyword.control.directive.metadata.rdml" },
+                "1": { "name": "punctuation.definition.directive.rdml" }
+            },
+            "patterns": [
+                { "include": "#trivia" },
+                {
+                    "begin": "\\{",
+                    "end": "\\}",
+                    "name": "meta.block.metadata.rdml",
+                    "beginCaptures": {
+                        "0": { "name": "punctuation.section.block.begin.rdml" }
+                    },
+                    "endCaptures": {
+                        "0": { "name": "punctuation.section.block.end.rdml" }
+                    },
+                    "patterns": [
+                        { "include": "#trivia" },
+                        { "include": "#metadata-key" },
+                        { "include": "#string-list" },
+                        { "include": "#string" },
+                        { "include": "#assignment" },
+                        { "include": "#terminator" }
+                    ]
+                }
+            ]
+        },
+        "metadata-key": {
+            "comment": "A string literal followed by '=' is a metadata key (spec 4.1).",
+            "begin": "\"(?=(?:[^\"\\\\\\n]|\\\\.)*\"\\s*=)",
+            "end": "\"|$",
+            "name": "string.quoted.double.rdml support.type.property-name.metadata.rdml",
+            "beginCaptures": {
+                "0": { "name": "punctuation.definition.string.begin.rdml" }
+            },
+            "endCaptures": {
+                "0": { "name": "punctuation.definition.string.end.rdml" }
+            },
+            "patterns": [{ "include": "#string-escape" }]
+        },
+        "string-list": {
+            "begin": "\\[",
+            "end": "\\]",
+            "name": "meta.array.rdml",
+            "beginCaptures": {
+                "0": { "name": "punctuation.definition.array.begin.rdml" }
+            },
+            "endCaptures": {
+                "0": { "name": "punctuation.definition.array.end.rdml" }
+            },
+            "patterns": [
+                { "include": "#trivia" },
+                { "include": "#string" },
+                {
+                    "match": ",",
+                    "name": "punctuation.separator.array.rdml"
+                },
+                {
+                    "comment": "Nested lists are a syntax error (spec 4.1).",
+                    "match": "\\[",
+                    "name": "invalid.illegal.nested-list.rdml"
+                }
+            ]
+        },
+
+        "directive-settings": {
+            "begin": "(#)(settings)\\b",
+            "end": "(?<=\\})|(?=#|\\b(?:aggregate|entity|relationship)\\b)",
+            "name": "meta.directive.settings.rdml",
+            "beginCaptures": {
+                "0": { "name": "keyword.control.directive.settings.rdml" },
+                "1": { "name": "punctuation.definition.directive.rdml" }
+            },
+            "patterns": [
+                { "include": "#trivia" },
+                {
+                    "begin": "\\{",
+                    "end": "\\}",
+                    "name": "meta.block.settings.rdml",
+                    "beginCaptures": {
+                        "0": { "name": "punctuation.section.block.begin.rdml" }
+                    },
+                    "endCaptures": {
+                        "0": { "name": "punctuation.section.block.end.rdml" }
+                    },
+                    "patterns": [
+                        { "include": "#trivia" },
+                        { "include": "#setting-key" },
+                        { "include": "#string" },
+                        { "include": "#assignment" },
+                        { "include": "#terminator" }
+                    ]
+                }
+            ]
+        },
+        "setting-key": {
+            "comment": "Any word is accepted as a key; unknown keys are reported by SET-01, not by the highlighter.",
+            "match": "\\b[A-Za-z][A-Za-z0-9_]*\\b",
+            "name": "support.type.property-name.setting.rdml"
+        },
+
+        "directive-unknown": {
+            "comment": "GAP 12: an unknown directive, or whitespace after '#', is a syntax error.",
+            "match": "#(?:[A-Za-z][A-Za-z0-9_]*)?",
+            "name": "invalid.illegal.directive.rdml"
+        },
+
+        "aggregate": {
+            "begin": "\\b(aggregate)\\b",
+            "end": "(?<=\\})|(?=#|\\b(?:aggregate|entity|relationship)\\b)",
+            "name": "meta.declaration.aggregate.rdml",
+            "beginCaptures": {
+                "1": { "name": "storage.type.aggregate.rdml" }
+            },
+            "patterns": [
+                { "include": "#trivia" },
+                { "include": "#declaration-name-aggregate" },
+                { "include": "#unterminated-identifier" },
+                {
+                    "begin": "\\{",
+                    "end": "\\}",
+                    "name": "meta.block.aggregate.rdml",
+                    "beginCaptures": {
+                        "0": { "name": "punctuation.section.block.begin.rdml" }
+                    },
+                    "endCaptures": {
+                        "0": { "name": "punctuation.section.block.end.rdml" }
+                    },
+                    "patterns": [
+                        { "include": "#trivia" },
+                        { "include": "#entity" },
+                        { "include": "#relationship" },
+                        {
+                            "comment": "Aggregates do not nest (spec 6.4).",
+                            "match": "\\baggregate\\b",
+                            "name": "invalid.illegal.nested-aggregate.rdml"
+                        },
+                        { "include": "#common" }
+                    ]
+                }
+            ]
+        },
+
+        "entity": {
+            "begin": "\\b(entity)\\b",
+            "end": "(?<=\\})|(?=#|\\b(?:aggregate|entity|relationship)\\b)",
+            "name": "meta.declaration.entity.rdml",
+            "beginCaptures": {
+                "1": { "name": "storage.type.entity.rdml" }
+            },
+            "patterns": [
+                { "include": "#trivia" },
+                { "include": "#declaration-name-entity" },
+                { "include": "#unterminated-identifier" },
+                {
+                    "begin": "\\{",
+                    "end": "\\}|(?=#|\\b(?:aggregate|entity|relationship)\\b)",
+                    "name": "meta.block.entity.rdml",
+                    "beginCaptures": {
+                        "0": { "name": "punctuation.section.block.begin.rdml" }
+                    },
+                    "endCaptures": {
+                        "0": { "name": "punctuation.section.block.end.rdml" }
+                    },
+                    "patterns": [
+                        { "include": "#trivia" },
+                        { "include": "#attribute" },
+                        { "include": "#common" }
+                    ]
+                }
+            ]
+        },
+        "attribute": {
+            "match": "\\b(attribute)\\b\\s*('[^'\\n]*')?",
+            "name": "meta.declaration.attribute.rdml",
+            "captures": {
+                "1": { "name": "storage.type.attribute.rdml" },
+                "2": { "name": "variable.other.property.attribute.rdml" }
+            }
+        },
+
+        "relationship": {
+            "begin": "\\b(relationship)\\b",
+            "end": "(?<=\\})|(?=#|\\b(?:aggregate|entity|relationship)\\b)",
+            "name": "meta.declaration.relationship.rdml",
+            "beginCaptures": {
+                "1": { "name": "storage.type.relationship.rdml" }
+            },
+            "patterns": [
+                { "include": "#trivia" },
+                { "include": "#declaration-name-relationship" },
+                { "include": "#unterminated-identifier" },
+                {
+                    "begin": "\\{",
+                    "end": "\\}|(?=#|\\b(?:aggregate|entity|relationship)\\b)",
+                    "name": "meta.block.relationship.rdml",
+                    "beginCaptures": {
+                        "0": { "name": "punctuation.section.block.begin.rdml" }
+                    },
+                    "endCaptures": {
+                        "0": { "name": "punctuation.section.block.end.rdml" }
+                    },
+                    "patterns": [
+                        { "include": "#trivia" },
+                        { "include": "#participant" },
+                        { "include": "#common" }
+                    ]
+                }
+            ]
+        },
+        "participant": {
+            "comment": "reference, cardinality, role, ';' (spec 6.3). The reference is an entity or aggregate, optionally qualified by an aggregate name (spec 7).",
+            "begin": "(?:('[^'\\n]*')\\s*(\\.)\\s*)?('[^'\\n]*')",
+            "end": ";|(?=\\})",
+            "name": "meta.participant.rdml",
+            "beginCaptures": {
+                "1": { "name": "entity.name.namespace.aggregate.rdml" },
+                "2": { "name": "punctuation.accessor.rdml" },
+                "3": { "name": "entity.name.type.rdml" }
+            },
+            "endCaptures": {
+                "0": { "name": "punctuation.terminator.rdml" }
+            },
+            "patterns": [
+                { "include": "#trivia" },
+                { "include": "#cardinality" },
+                {
+                    "match": "'[^'\\n]*'",
+                    "name": "variable.parameter.role.rdml"
+                },
+                { "include": "#unterminated-identifier" },
+                { "include": "#common" }
+            ]
+        },
+        "cardinality": {
+            "comment": "min:max with no leading zeros and N for unbounded (spec 3.9). 0:0 and 2:1 are well formed; CARD-01/02 report them.",
+            "patterns": [
+                {
+                    "match": "\\b(0|[1-9][0-9]*)(:)(0|[1-9][0-9]*|N)\\b",
+                    "name": "constant.numeric.cardinality.rdml",
+                    "captures": {
+                        "2": { "name": "punctuation.separator.cardinality.rdml" }
+                    }
+                },
+                {
+                    "comment": "N:1, 0:M, 01:N, 0 : N are syntax errors.",
+                    "match": "\\b[0-9A-Za-z]+\\s*:\\s*[0-9A-Za-z]*\\b",
+                    "name": "invalid.illegal.cardinality.rdml"
+                }
+            ]
+        },
+
+        "declaration-name-aggregate": {
+            "match": "'[^'\\n]*'",
+            "name": "entity.name.namespace.aggregate.rdml"
+        },
+        "declaration-name-entity": {
+            "match": "'[^'\\n]*'",
+            "name": "entity.name.type.entity.rdml"
+        },
+        "declaration-name-relationship": {
+            "match": "'[^'\\n]*'",
+            "name": "entity.name.type.relationship.rdml"
+        },
+
+        "common": {
+            "comment": "Tokens that are highlighted the same everywhere, as a fallback while the file is being typed.",
+            "patterns": [
+                { "include": "#reserved" },
+                { "include": "#identifier" },
+                { "include": "#string" },
+                { "include": "#punctuation" }
+            ]
+        },
+        "reserved": {
+            "comment": "Reserved for future versions (spec 3.8); not valid in v0.1.",
+            "match": "\\b(?:weak|relation|key|domain|index|depends|primary|foreign)\\b",
+            "name": "keyword.other.reserved.rdml"
+        },
+        "identifier": {
+            "comment": "Quoted identifier (spec 3.6). GAP 14: a line feed ends an unterminated identifier.",
+            "patterns": [
+                {
+                    "match": "'[^'\\n]*'",
+                    "name": "entity.name.rdml"
+                },
+                { "include": "#unterminated-identifier" }
+            ]
+        },
+        "unterminated-identifier": {
+            "match": "'[^'\\n]*$",
+            "name": "invalid.illegal.unterminated-identifier.rdml"
+        },
+        "string": {
+            "comment": "String literal (spec 3.7). GAP 16: a line feed ends an unterminated string.",
+            "begin": "\"",
+            "end": "(\")|(\\n|$)",
+            "name": "string.quoted.double.rdml",
+            "beginCaptures": {
+                "0": { "name": "punctuation.definition.string.begin.rdml" }
+            },
+            "endCaptures": {
+                "1": { "name": "punctuation.definition.string.end.rdml" },
+                "2": { "name": "invalid.illegal.unterminated-string.rdml" }
+            },
+            "patterns": [{ "include": "#string-escape" }]
+        },
+        "string-escape": {
+            "patterns": [
+                {
+                    "match": "\\\\[\"\\\\]",
+                    "name": "constant.character.escape.rdml"
+                },
+                {
+                    "comment": "STR-01: only \\\" and \\\\ are escape sequences.",
+                    "match": "\\\\.",
+                    "name": "invalid.illegal.unknown-escape.rdml"
+                }
+            ]
+        },
+        "assignment": {
+            "match": "=",
+            "name": "keyword.operator.assignment.rdml"
+        },
+        "terminator": {
+            "match": ";",
+            "name": "punctuation.terminator.rdml"
+        },
+        "punctuation": {
+            "patterns": [
+                { "include": "#terminator" },
+                { "include": "#assignment" },
+                {
+                    "match": "\\{",
+                    "name": "punctuation.section.block.begin.rdml"
+                },
+                {
+                    "match": "\\}",
+                    "name": "punctuation.section.block.end.rdml"
+                },
+                {
+                    "match": "\\.",
+                    "name": "punctuation.accessor.rdml"
+                },
+                {
+                    "match": ",",
+                    "name": "punctuation.separator.rdml"
+                }
+            ]
+        }
+    }
+}
