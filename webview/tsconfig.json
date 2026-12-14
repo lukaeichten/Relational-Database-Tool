@@ -1,23 +1,28 @@
 {
-	"compilerOptions": {
-		"target": "ES2022",
-		"module": "ESNext",
-		"moduleResolution": "bundler",
-		/* the webview runs in a browser, not in Node */
-		"lib": [
-			"ES2022",
-			"DOM"
-		],
-		"types": [],
-		"sourceMap": true,
-		"rootDir": "src",
-		"strict": true,
-		/* sprotty's dependency injection (inversify) relies on legacy decorators and their metadata */
-		"experimentalDecorators": true,
-		"emitDecoratorMetadata": true,
-		"skipLibCheck": true
-	},
-	"include": [
-		"src"
-	]
+    "compilerOptions": {
+        "target": "ES2022",
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        /* the webview runs in a browser, not in Node */
+        "lib": [
+            "ES2022",
+            "DOM"
+        ],
+        "types": [],
+        "sourceMap": true,
+        "rootDir": "src",
+        "strict": true,
+        /* sprotty's dependency injection (inversify) relies on legacy decorators and their metadata */
+        "experimentalDecorators": true,
+        "emitDecoratorMetadata": true,
+        "skipLibCheck": true,
+        /* sprotty (CommonJS) sees inversify's CommonJS build; without this our `import` gets the ESM
+           build, whose Container type is incompatible. webpack.config.js aliases the runtime alike. */
+        "paths": {
+            "inversify": ["./node_modules/inversify/lib/cjs/index.d.ts"]
+        }
+    },
+    "include": [
+        "src"
+    ]
 }
