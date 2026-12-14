@@ -19,7 +19,7 @@
         /* sprotty (CommonJS) sees inversify's CommonJS build; without this our `import` gets the ESM
            build, whose Container type is incompatible. webpack.config.js aliases the runtime alike. */
         "paths": {
-            "inversify": ["./node_modules/inversify/lib/cjs/index.d.ts"]
+            "inversify": ["../node_modules/inversify/lib/cjs/index.d.ts", "./node_modules/inversify/lib/cjs/index.d.ts"]
         }
     },
     "include": [

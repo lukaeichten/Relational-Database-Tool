@@ -1,0 +1,31 @@
+{
+  "name": "relational-database-tool",
+  "private": true,
+  "description": "Workspace root: the VS Code extension and its Sprotty webview",
+  "license": "MIT",
+  "workspaces": [
+    "webview",
+    "extension"
+  ],
+  "scripts": {
+    "build": "npm run build -w webview && npm run compile -w extension",
+    "lint": "npm run lint --workspaces",
+    "test": "npm test -w extension",
+    "package": "npm run package -w webview && npm run package -w extension",
+    "check:deps": "node scripts/check-pinned-versions.mjs",
+    "build:server": "cd language-server && ./gradlew build"
+  },
+  "overrides": {
+    "sprotty-vscode": "1.1.0",
+    "sprotty-vscode-webview": "1.1.0",
+    "sprotty-vscode-protocol": "1.1.0",
+    "sprotty": "1.4.0",
+    "sprotty-protocol": "1.4.0",
+    "inversify": "6.2.2",
+    "diff": "^8.0.4",
+    "serialize-javascript": "^7.0.6"
+  },
+  "devDependencies": {
+    "semver": "^7.8.6"
+  }
+}
