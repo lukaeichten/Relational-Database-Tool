@@ -3,3 +3,4 @@ out/
 dist/
 server/
 pack/
+.vscode-test/
